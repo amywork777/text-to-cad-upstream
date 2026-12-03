@@ -398,7 +398,7 @@ const INSET = `${VIEWPORT_INSET_PX}px`;
 const TOOLBAR_POSITION = Object.freeze({ top: INSET, left: `var(--cad-tools-left, ${INSET})`, right: INSET, bottom: `max(${VIEWPORT_STACK_BOTTOM}, var(--cad-quick-edit-reserve, 0px))` });
 // What stands in the top-right corner: the corner's control (the cube, or a flat view's zoom), and the host's notice
 // under it (not its column).
-const CORNER_CONTROLS = "[data-view-cube], [data-zoom-pill]";
+const CORNER_CONTROLS = "[data-view-cube], [data-nav-gizmo], [data-zoom-pill]";
 const CORNER_BOXES = `[data-viewport-top-right] [data-viewport-notice], ${CORNER_CONTROLS}`;
 const MEASURED = ["--cad-tools-bottom", "--cad-top-right-left", "--cad-corner-below", "--cad-quick-edit-reserve"];
 // Quick Edit's bar: 560px at most, centred on the whole view, narrower only with the view, 16px in from each side; a
