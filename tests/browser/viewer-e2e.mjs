@@ -709,6 +709,7 @@ async function navigationGate() {
     await page.locator("[data-viewer-navbar] button[data-display-settings]").click();
     await page.locator('[data-settings-select="navigation"]').click();
     await page.locator('[role="menu"]').getByText("Axis balls", { exact: true }).click();
+    await page.locator("[data-viewer-navbar] button[data-display-settings]").click();
     const balls = page.getByRole("group", { name: "Axis balls", exact: true });
     await balls.waitFor({ timeout: 30_000 });
     const [box, view] = [await balls.boundingBox(), await canvas.boundingBox()];
