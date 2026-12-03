@@ -679,7 +679,7 @@ async function modeCameraGate() {
 }
 
 // --- navigation: the axis balls, and the person's choice of the view cube ------
-// A new person's 3D view has the axis balls in its top-right corner. A ball looks down its axis, the same ball again
+// Studio opens with the cube; choosing axis balls puts them in the top-right corner. A ball looks down its axis, the same ball again
 // from the other side, and the yellow centre ball, Home, brings back the opening view; Display's
 // Navigation puts the view cube there instead, kept in the person's settings for every view after it.
 async function navigationGate() {
@@ -702,9 +702,13 @@ async function navigationGate() {
   };
   try {
     const kept = await settings();
-    if (kept?.gizmo !== "axes") failures.push(`navigation: a new person's settings say ${JSON.stringify(kept)}, not the axis balls`);
+    if (kept?.gizmo !== "cube") failures.push(`navigation: a new person's settings say ${JSON.stringify(kept)}, not the Studio view cube`);
     const canvas = await openFile(page, "smoke.step");
     await settledCameraFrame(page, { projection: "orthographic", stage: "navigation, opened" });
+    await page.locator("[data-view-cube]").waitFor();
+    await page.locator("[data-viewer-navbar] button[data-display-settings]").click();
+    await page.locator('[data-settings-select="navigation"]').click();
+    await page.locator('[role="menu"]').getByText("Axis balls", { exact: true }).click();
     const balls = page.getByRole("group", { name: "Axis balls", exact: true });
     await balls.waitFor({ timeout: 30_000 });
     const [box, view] = [await balls.boundingBox(), await canvas.boundingBox()];
@@ -762,8 +766,8 @@ async function navigationGate() {
     if (!gridShown) failures.push("navigation: the next view did not hide the grid the person turned off");
     // Put back: the gates after this one open on a new person's settings.
     const reset = await next.page.request.put(`${base}/api/v1/settings`, { headers: { Connection: "close", "content-type": "application/json", "x-cad-viewer": "1" },
-      data: { navigation: { gizmo: "axes" }, grid: { show: true } } });
-    if (!reset.ok()) failures.push(`navigation: putting the axis balls back answered ${reset.status()}`);
+      data: { navigation: { gizmo: "cube" }, grid: { show: true } } });
+    if (!reset.ok()) failures.push(`navigation: restoring the Studio cube answered ${reset.status()}`);
     if (next.errors.length) failures.push(`navigation, the next view: ${next.errors.join(" | ")}`);
     console.log("  navigation: axis balls top-right; a ball, the same ball and Home turn the camera; the cube and the grid turned off kept once chosen");
   } finally {
