@@ -30,6 +30,7 @@ import importlib.util
 import io
 import json
 import math
+import operator
 import os
 import re
 import sys
@@ -929,7 +930,8 @@ def evaluate(expr, override=None):
     if kind == "abs":
         return abs(evaluate(expr[1], override))
     a, b = evaluate(expr[1], override), evaluate(expr[2], override)
-    return {"+": a + b, "-": a - b, "*": a * b, "/": a / b, "//": a // b, "**": a**b}[kind]
+    return {"+": operator.add, "-": operator.sub, "*": operator.mul,
+            "/": operator.truediv, "//": operator.floordiv, "**": operator.pow}[kind](a, b)
 
 
 # A size typed with its unit (`1in`, `25.4 mm`, `2"`), as SolidWorks' boxes take one: millimetres per unit.

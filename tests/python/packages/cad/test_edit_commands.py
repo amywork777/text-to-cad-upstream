@@ -1316,7 +1316,7 @@ class TwoDirections(Commands):
         self.assertEqual(boss["edit"]["values"]["end"], "mid")
 
     def test_feature_parameter_arithmetic_and_undo(self):
-        for expression, expected in (("HEIGHT * 2", 5), ("HEIGHT + 2", 8), ("HEIGHT - 2", 12), ("-HEIGHT", -10)):
+        for expression, expected in (("HEIGHT * 2", 5), ("HEIGHT + 0", 10), ("HEIGHT + 2", 8), ("HEIGHT - 2", 12), ("-HEIGHT", -10)):
             with self.subTest(expression=expression):
                 source = FIRST_SOLID["puck.py"].replace("amount=HEIGHT", f"amount={expression}")
                 root, file, state = self.open({"puck.py": source}, "puck.step")
