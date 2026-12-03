@@ -1293,12 +1293,62 @@ class TwoDirections(Commands):
         self.assertIn("    part = extrude(sketch1.face(), amount=HEIGHT, taper=3)\n", (root / "puck.py").read_text(encoding="utf-8"))
         boss = next(feature for feature in again["features"] if feature["kind"] == "Boss-Extrude")
         deeper = self.extruded(file, again["files"], "extrude", {**boss["edit"]["values"], "draft": False, "depth": "7"}, boss["key"])
-        self.assertIn("    part = extrude(sketch1.face(), amount=7)\n", (root / "puck.py").read_text(encoding="utf-8"))
+        self.assertIn("    part = extrude(sketch1.face(), amount=HEIGHT)\n", (root / "puck.py").read_text(encoding="utf-8"))
+        self.assertIn("HEIGHT = 7", (root / "puck.py").read_text(encoding="utf-8"))
         # Nothing comes before it to go up to.
         refused = self.service.change({"file": file, "files": deeper["files"], "command": {
             "command": "extrude", "sketch": sketch("Sketch1", 9, "puck.py"), "inputs": {"end": "next"}, "replace": {"row": boss["key"]}}})
         self.assertFalse(refused["ok"])
         self.assertIn("no body before it", refused["error"])
+
+    def test_symmetric_extrude_updates_its_shared_parameter_and_keeps_the_formula(self):
+        source = FIRST_SOLID["puck.py"].replace("HEIGHT = 4", "WIDTH = 90.0").replace(
+            "amount=HEIGHT", "amount=WIDTH / 2, both=True")
+        root, file, state = self.open({"puck.py": source}, "puck.step")
+        boss = next(feature for feature in state["features"] if feature["kind"] == "Boss-Extrude")
+        self.assertEqual(boss["edit"]["values"]["depth"], "90")
+        changed = self.extruded(file, state["files"], "extrude", {**boss["edit"]["values"], "depth": "110"}, boss["key"])
+        text = (root / "puck.py").read_text(encoding="utf-8")
+        self.assertIn("WIDTH = 110.0", text)
+        self.assertIn("amount=WIDTH / 2, both=True", text)
+        boss = next(feature for feature in changed["features"] if feature["kind"] == "Boss-Extrude")
+        self.assertEqual(boss["edit"]["values"]["depth"], "110")
+        self.assertEqual(boss["edit"]["values"]["end"], "mid")
+
+    def test_feature_parameter_arithmetic_and_undo(self):
+        for expression, expected in (("HEIGHT * 2", 5), ("HEIGHT + 2", 8), ("HEIGHT - 2", 12), ("-HEIGHT", -10)):
+            with self.subTest(expression=expression):
+                source = FIRST_SOLID["puck.py"].replace("amount=HEIGHT", f"amount={expression}")
+                root, file, state = self.open({"puck.py": source}, "puck.step")
+                before = (root / "puck.py").read_text(encoding="utf-8")
+                boss = next(feature for feature in state["features"] if feature["kind"] == "Boss-Extrude")
+                changed = self.extruded(file, state["files"], "extrude", {**boss["edit"]["values"], "depth": "10", "reverse": False}, boss["key"])
+                text = (root / "puck.py").read_text(encoding="utf-8")
+                self.assertIn(f"amount={expression}", text)
+                self.assertIn(f"HEIGHT = {expected}", text)
+                undone = self.service.change({"file": file, "splice": changed["change"]["undo"], "files": changed["files"]})
+                self.assertTrue(undone["ok"], undone.get("error"))
+                self.assertEqual((root / "puck.py").read_text(encoding="utf-8"), before)
+
+    def test_ambiguous_feature_parameters_are_refused_without_changing_source(self):
+        source = FIRST_SOLID["puck.py"].replace("HEIGHT = 4", "HEIGHT = 4\n        WIDTH = 2").replace("amount=HEIGHT", "amount=HEIGHT + WIDTH")
+        root, file, state = self.open({"puck.py": source}, "puck.step")
+        before = (root / "puck.py").read_bytes()
+        boss = next(feature for feature in state["features"] if feature["kind"] == "Boss-Extrude")
+        reply = self.service.change({"file": file, "files": state["files"], "command": {
+            "command": "extrude", "inputs": {**boss["edit"]["values"], "depth": "10"}, "replace": {"row": boss["key"]}}})
+        self.assertFalse(reply["ok"])
+        self.assertIn("several named sizes", reply["error"])
+        self.assertEqual((root / "puck.py").read_bytes(), before)
+
+    def test_unreachable_parameter_expression_falls_back_to_a_literal(self):
+        source = FIRST_SOLID["puck.py"].replace("amount=HEIGHT", "amount=HEIGHT // 2")
+        root, file, state = self.open({"puck.py": source}, "puck.step")
+        boss = next(feature for feature in state["features"] if feature["kind"] == "Boss-Extrude")
+        self.extruded(file, state["files"], "extrude", {**boss["edit"]["values"], "depth": "5.5"}, boss["key"])
+        text = (root / "puck.py").read_text(encoding="utf-8")
+        self.assertIn("HEIGHT = 4", text)
+        self.assertIn("amount=5.5", text)
 
     def test_up_to_a_face_below_goes_down_to_it_and_direction_2_goes_up(self):
         root, file, state = self.open(TWO_WAY, "plate.step")
@@ -1431,18 +1481,18 @@ class AgentsExtrudes(Commands):
         # A new depth: the helper's face and the move after it kept as written.
         deeper = self.again(file, state["files"], features[25], {"depth": "6"})
         self.assertTrue(deeper["ok"], deeper.get("error"))
-        self.assertIn("\n    pocket = bd.extrude(rounded_profile('Pocket',30,20,2), amount=6).translate((-1,0,0))\n", script.read_text(encoding="utf-8"))
+        self.assertIn("\n    pocket = bd.extrude(rounded_profile('Pocket',30,20,2), amount=HEIGHT).translate((-1,0,0))\n", script.read_text(encoding="utf-8"))
         features = self.reopened(deeper)
         self.assertEqual((features[25]["edit"]["command"], features[25]["edit"]["values"]["depth"]), ("cut", "6"))
         # Its depth left as it was, drafted: the size's name stays, the move after it too.
         drafted = self.again(file, deeper["files"], features[20], {"draft": True, "draft_angle": "2"})
         self.assertTrue(drafted["ok"], drafted.get("error"))
         self.assertIn("\n    tab = bd.extrude(eye.face(), amount=TAB, taper=2).translate((20,-4,0))\n", script.read_text(encoding="utf-8"))
-        # The hole cut from the tab at Mid Plane: its formula goes, as its value does.
+        # Mid Plane updates the shared size and keeps its formula.
         features = self.reopened(drafted)
-        flipped = self.again(file, drafted["files"], features[23], {"end": "mid", "depth": "4"})
+        flipped = self.again(file, drafted["files"], features[23], {"end": "mid", "depth": "8"})
         self.assertTrue(flipped["ok"], flipped.get("error"))
-        self.assertIn("\n    tab -= bd.extrude(hole.face(), amount=2, both=True)\n", script.read_text(encoding="utf-8"))
+        self.assertIn("\n    tab -= bd.extrude(hole.face(), amount=TAB+2, both=True)\n", script.read_text(encoding="utf-8"))
         # In its loop, its own line written again there, turned as it was; Mid Plane.
         features = self.reopened(flipped)
         mid = self.again(file, flipped["files"], features[29], {"end": "mid", "depth": "60"})

@@ -2577,11 +2577,14 @@ def _planned(request, spec):
         return None, "That sketch is not made when the part runs. Pick it again in the design tree."
     except (_sketch_api.SketchError, sketching.SketchEditError) as error:
         return None, str(error)
+    from cad.edit.parameter_writeback import solver
+
     bar = _bar_place(request.get("bar"))
     try:
         return commands.plan(spec, steps=state["steps"], shape=state["shape"], level=state["level"],
                              units=state["units"], literals=LITERALS, root=ROOT, parse=lambda text: parse_number(text, state["units"]),
-                             bar=bar[1] if bar and not spec.get("replace") else None), None
+                             bar=bar[1] if bar and not spec.get("replace") else None,
+                             parameter_solver=solver(LITERALS, _solve, formula, evaluate, literal_text, leaves, UNIT_NAMES)), None
     except commands.CommandError as error:
         return None, str(error)
 
