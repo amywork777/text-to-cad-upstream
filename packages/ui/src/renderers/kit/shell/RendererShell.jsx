@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@cad/ui/i18n";
 import { useViewerMobile } from "../../../file-viewer/responsive.js";
 import { alertDismissible, useAlertDismissal } from "../status/ViewerAlertCard.jsx";
@@ -27,6 +27,8 @@ import { useControlUsage } from "../../../usage/controls.js";
 import { cn } from "@cad/ui/utils";
 import { useStudioWorkspace } from "./studioWorkspace.jsx";
 import StudioWorkingNote from "./StudioWorkingNote.jsx";
+import { ViewerHostContext } from "../../../host/context.js";
+import { normalizeNavigationGizmo } from "../camera/navigationGizmo.js";
 
 // Two presses on the same ink this close together are one double-click.
 const DOUBLE_PRESS_MS = 600;
@@ -251,9 +253,12 @@ export default function RendererShell({ shell, tools, toolPanels = null, subTool
     // Over a mark or a measurement the part under it hears nothing of the pointer.
     if (over) event.stopPropagation();
   };
+  // The person's navigation, the host's (`ViewerHost.navigationGizmo`): the corner's axis balls, or the view cube.
+  const navigation = useContext(ViewerHostContext)?.navigationGizmo ?? null;
+  const gizmo = normalizeNavigationGizmo(navigation?.value);
   // The view's settings as Display's card draws them (`DisplaySettings.jsx`).
-  const viewGroups = viewGroups3d({ mode: frame.displayMode, projection: frame.projection, grid: frame.grid, background: frame.background,
-    defaults: DISPLAY_DEFAULTS, t, used: controls.used })
+  const viewGroups = viewGroups3d({ mode: frame.displayMode, projection: frame.projection, navigation, grid: frame.grid,
+    background: frame.background, defaults: frame.grid?.global ? { ...DISPLAY_DEFAULTS, grid: undefined } : DISPLAY_DEFAULTS, t, used: controls.used })
     // The renderer's own switches on what it draws of the file (an FEA result's loads and fixtures, a CAM job's rapids and stock).
     .concat((frame.displayGates || []).map(gate => ({ id: `gate-${gate.id}`, label: gate.label, toggle: true, value: gate.checked,
       data: "data-display-gate", onChange: gate.onChange })));
@@ -478,7 +483,9 @@ export default function RendererShell({ shell, tools, toolPanels = null, subTool
             // Under Preview the editor draws nothing; it draws what it owes as Preview goes.
             suspended={previewing}
             isLoading={viewerLoading}
+            // The corner's control, the axis balls or the cube: none in a compact view, after a failure or on a phone.
             viewCube={!compact && !failed && !mobile}
+            navigationGizmo={gizmo}
             viewUpdate={frame.viewUpdate}
             loadingPresentation={frame.loading}
             annotationEnabled={frame.annotateToolActive}

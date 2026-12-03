@@ -44,8 +44,9 @@ import { syncMaterialClipPlanes } from "../viewer/clipPlane.js";
 import { boxSamplePoints, segmentInBox, trianglePoints, triangleTouchesBox } from "../viewer/boxSelect.js";
 import { worldUnitsPerPixelAtDistance } from "../viewer/pickingThresholds.js";
 import { ensureGeometryBvh, scheduleRuntimeRaycastBvh } from "../viewer/raycastBvh.js";
-import { REFERENCE_HOVER_COLOR } from "../viewer/referenceGeometry.js";
+import { selectionColorsFor } from "../viewportTheme.js";
 import { createSceneExplode } from "../viewer/sceneExplode.js";
+import { PART_HOVER_HIGHLIGHT_BLEND } from "../viewer/partHighlight.js";
 import { createSceneHighlight } from "../viewer/sceneHighlight.js";
 import { createSurfaceLook, surfaceOffset } from "../viewer/surfaceLook.js";
 import { previewOpacity, transmittedOpacity } from "../render/previewOpacity.js";
@@ -589,7 +590,7 @@ export function createXbfScene(THREE, document) {
   if (records.length) scheduleRuntimeRaycastBvh({ displayRecords: records }, { deferUntilRaycast: true });
 
   const look = createSurfaceLook(THREE, root);
-  const ink = createSceneHighlight(THREE, look);
+  const ink = createSceneHighlight(THREE, look, { outlined: true });
   let lastLook = null;
   let surfaceStyle = "shaded";
   let edgeLook = { enabled: true, visibility: "visible", color: null, darkParts: null };
@@ -602,12 +603,10 @@ export function createXbfScene(THREE, document) {
   let disposed = false;
   const overlay = { hovered: null, selected: [] };
   const overlayObjects = new Map();
-  // The colour a pick is drawn in, the viewer's own unless a renderer gives one (`setHighlightColor`).
-  let highlightColor = INK.highlightColor;
-  // A lit part's edges, as a STEP part's: in the selection's colour, or the hover's.
+  let highlightColor = null;
+  // A selected part's edges, as a STEP part's, in the selection's colour; a hovered part's keep their own.
   const partLineMaterials = {
-    selected: new THREE.LineBasicMaterial({ color: INK.highlightColor, transparent: true }),
-    hovered: new THREE.LineBasicMaterial({ color: REFERENCE_HOVER_COLOR, transparent: true })
+    selected: new THREE.LineBasicMaterial({ color: selectionColorsFor("light").outline, transparent: true, toneMapped: false })
   };
 
   const applyVisibility = () => {
@@ -644,7 +643,7 @@ export function createXbfScene(THREE, document) {
   const applyLineInk = () => {
     const selected = indicesOf(shownOf(partInk.selected)), hovered = indicesOf(shownOf(partInk.hovered));
     for (const entry of instances) {
-      const state = selected.has(entry.index) ? "selected" : hovered.has(entry.index) ? "hovered" : null;
+      const state = selected.has(entry.index) || (highlightColor && hovered.has(entry.index)) ? "selected" : null;
       for (const [line, object] of Object.entries(entry.lines)) {
         object.material = state ? partLineMaterials[state] : (entry.darkInk ? darkPartLineMaterials : lineMaterials)[line];
         // Over the lit surface, which is drawn after its neighbours (`sceneHighlight.js`).
@@ -670,6 +669,7 @@ export function createXbfScene(THREE, document) {
     }
     syncMaterialClipPlanes(hiddenDepth, clipPlanes);
     applyLineInk();
+    syncPartOutlines(indicesOf(shownOf(partInk.selected)));
     applyVisibility();
   };
 
@@ -741,9 +741,15 @@ export function createXbfScene(THREE, document) {
   // A STEP's reference highlight (`useStepHighlights.js`): a face filled in the highlight colour,
   // opaque, and outlined in its deeper edge blue; an edge drawn in that, heavy and over everything -- its lines the
   // screen-space lines a STEP's are (`renderEdges.js`), so they are as wide at every pixel ratio.
-  // A face or edge under the pointer is drawn as a picked one is.
-  const fillMaterial = new THREE.MeshBasicMaterial({ color: INK.highlightColor, transparent: INK.highlightOpacity < 0.999, opacity: INK.highlightOpacity,
+  // A face under the pointer is washed in the hover blue as a hovered part is, without an outline.
+  // In the brand of the viewport's scheme (`setSurfaceLook`'s `scheme`, `wearSelectionColors`).
+  let selectionColors = selectionColorsFor("light");
+  const fillMaterial = new THREE.MeshBasicMaterial({ color: selectionColors.fill, transparent: INK.highlightOpacity < 0.999, opacity: INK.highlightOpacity,
     depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide, toneMapped: false });
+  const hoverFillMaterial = fillMaterial.clone();
+  hoverFillMaterial.color.set(selectionColors.hover);
+  hoverFillMaterial.transparent = true;
+  hoverFillMaterial.opacity = PART_HOVER_HIGHLIGHT_BLEND;
   // Every screen-space line material the scene has made, registered with the viewport that shows
   // it (`setLineRegistry`), as a STEP scene's are: the viewport keeps their `resolution` at its
   // drawing buffer's size across resizes and pixel-ratio changes, and keeps its pixel ratio while
@@ -757,8 +763,7 @@ export function createXbfScene(THREE, document) {
   };
   const highlightLine = (positions, onTop) => {
     const line = createScreenSpaceLineSegments(lineContext, positions, {
-      color: highlightColor === INK.highlightColor ? INK.highlightEdgeColor : highlightColor,
-      opacity: INK.highlightOpacity, lineWidth: EDGE_HIGHLIGHT_PIXELS, renderOrder: HIGHLIGHT_ORDER + 1,
+      color: highlightColor || selectionColors.outline, opacity: INK.highlightOpacity, lineWidth: EDGE_HIGHLIGHT_PIXELS, renderOrder: HIGHLIGHT_ORDER + 1,
       depthTest: !onTop, depthWrite: false, depthBias: topologyLineDepthBiasForWidth(EDGE_HIGHLIGHT_PIXELS)
     }, screenSpaceLineMaterials);
     if (!line) return null;
@@ -787,11 +792,12 @@ export function createXbfScene(THREE, document) {
       const first = mesh.faces[row * 3 + 1], count = mesh.faces[row * 3 + 2];
       geometry.setIndex(new THREE.BufferAttribute(mesh.indices.subarray(first, first + count), 1));
       geometry.userData.xbfSharedPosition = true;
-      const fill = new THREE.Mesh(geometry, fillMaterial);
+      const fill = new THREE.Mesh(geometry, state === "selected" ? fillMaterial : hoverFillMaterial);
       fill.renderOrder = HIGHLIGHT_ORDER;
       fill.raycast = () => {};
       object.add(fill);
-      const outline = outlineOf(entry, parsed.ordinal);
+      // Only a picked face is outlined: one under the pointer is the fill alone.
+      const outline = state === "selected" ? outlineOf(entry, parsed.ordinal) : [];
       const line = outline.length ? highlightLine(outline, false) : null;
       if (line) object.add(line);
     } else if (parsed.kind === "edge") {
@@ -820,7 +826,53 @@ export function createXbfScene(THREE, document) {
       geometry.dispose();
       // A line's material is its own, registered with the viewport until now; the fill's is shared.
       child.userData.beforeDispose?.();
-      if (child.material !== fillMaterial) child.material.dispose();
+      if (child.material !== fillMaterial && child.material !== hoverFillMaterial) child.material.dispose();
+    }
+  }
+  // A selected part's outline: its edges drawn as a picked face's outline is, as wide and in its blue,
+  // whether or not edges are shown, and hidden behind what stands in front of it.
+  const partOutlines = new Map();
+  const partOutlinePairs = new Map();
+  const outlinePairsOf = entry => {
+    const key = entry.prototype.key;
+    if (!partOutlinePairs.has(key)) {
+      const mesh = entry.surface.part.mesh, points = mesh.edgePoints, pairs = [];
+      for (let row = 0; row < mesh.edges.length / 4; row += 1) {
+        const first = mesh.edges[row * 4 + 1], count = mesh.edges[row * 4 + 2];
+        for (let at = first; at + 1 < first + count; at += 1) pairs.push(...points.subarray(at * 3, (at + 2) * 3));
+      }
+      partOutlinePairs.set(key, new Float32Array(pairs));
+    }
+    return partOutlinePairs.get(key);
+  };
+  function syncPartOutlines(selected) {
+    for (const [index, object] of partOutlines) {
+      if (!selected.has(index)) { dropOverlay(object); partOutlines.delete(index); }
+    }
+    for (const index of selected) {
+      if (partOutlines.has(index)) continue;
+      const entry = instances[index];
+      const pairs = outlinePairsOf(entry);
+      const line = pairs.length ? highlightLine(pairs, false) : null;
+      if (!line) continue;
+      const object = new THREE.Group();
+      object.name = "selected outline";
+      object.add(line);
+      entry.group.add(object);
+      partOutlines.set(index, object);
+    }
+    for (const object of partOutlines.values()) for (const child of object.children) syncMaterialClipPlanes(child.material, clipPlanes);
+  }
+  // The selection's colours for a viewport scheme, onto what is drawn already and what is drawn next.
+  function wearSelectionColors(scheme) {
+    const next = selectionColorsFor(scheme);
+    if (next === selectionColors) return;
+    selectionColors = next;
+    fillMaterial.color.set(highlightColor || next.fill);
+    hoverFillMaterial.color.set(highlightColor || next.hover);
+    partLineMaterials.selected.color.set(highlightColor || next.outline);
+    for (const object of [...overlayObjects.values(), ...partOutlines.values()]) {
+      for (const child of object.children) if (child.material !== fillMaterial && child.material !== hoverFillMaterial) child.material.color?.set(highlightColor || next.outline);
     }
   }
   function applyOverlays() {
@@ -840,7 +892,10 @@ export function createXbfScene(THREE, document) {
   }
   function syncOverlayClipPlanes() {
     syncMaterialClipPlanes(fillMaterial, clipPlanes);
-    for (const object of overlayObjects.values()) for (const child of object.children) syncMaterialClipPlanes(child.material, clipPlanes);
+    syncMaterialClipPlanes(hoverFillMaterial, clipPlanes);
+    for (const object of [...overlayObjects.values(), ...partOutlines.values()]) {
+      for (const child of object.children) syncMaterialClipPlanes(child.material, clipPlanes);
+    }
   }
 
   const unmeshed = surfaces.flatMap((surface, index) => surface.part.unmeshed.length
@@ -910,6 +965,7 @@ export function createXbfScene(THREE, document) {
     // worn as any scene wears it.
     setSurfaceLook(next) {
       if (disposed) return;
+      wearSelectionColors(next?.scheme);
       const regular = Boolean(next && lookSurface) && next.authored !== true;
       lastLook = next ? { ...next, authored: false } : null;
       if (regular) {
@@ -1088,16 +1144,18 @@ export function createXbfScene(THREE, document) {
      * @param {string | null} color
      */
     setHighlightColor(color) {
-      const next = color || INK.highlightColor;
+      const next = color || null;
       if (disposed || next === highlightColor) return;
       highlightColor = next;
-      fillMaterial.color.set(next);
-      partLineMaterials.selected.color.set(next);
-      partLineMaterials.hovered.color.set(color || REFERENCE_HOVER_COLOR);
+      fillMaterial.color.set(next || selectionColors.fill);
+      partLineMaterials.selected.color.set(next || selectionColors.outline);
+      hoverFillMaterial.color.set(color || selectionColors.hover);
       ink.setColors(color ? { selected: color, hovered: color } : null);
       // The lines drawn so far are their own colour's: drawn again in this one.
       for (const object of overlayObjects.values()) dropOverlay(object);
       overlayObjects.clear();
+      for (const object of partOutlines.values()) dropOverlay(object);
+      partOutlines.clear();
       applyOverlays();
       applySurfaces();
     },
@@ -1514,8 +1572,9 @@ export function createXbfScene(THREE, document) {
       if (disposed) return;
       disposed = true;
       root.removeFromParent();
-      for (const object of overlayObjects.values()) dropOverlay(object);
+      for (const object of [...overlayObjects.values(), ...partOutlines.values()]) dropOverlay(object);
       overlayObjects.clear();
+      partOutlines.clear();
       for (const found of screenSpaceLineMaterials) lineRegistry?.unregisterScreenSpaceLineMaterial?.(found);
       screenSpaceLineMaterials.clear();
       lineRegistry = null;
@@ -1527,6 +1586,7 @@ export function createXbfScene(THREE, document) {
       for (const found of Object.values(partLineMaterials)) found.dispose();
       hiddenDepth.dispose();
       fillMaterial.dispose();
+      hoverFillMaterial.dispose();
       for (const geometry of ownedGeometries) releaseGeometry(geometry);
     }
   };

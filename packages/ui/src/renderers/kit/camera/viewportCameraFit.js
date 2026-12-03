@@ -18,8 +18,8 @@ export function interactiveFitPadding(aspect) {
   return { x: INTERACTIVE_CAMERA_FIT_PADDING, y: INTERACTIVE_CAMERA_FIT_PADDING + WIDE_VIEWPORT_EXTRA_VERTICAL_PADDING * wide };
 }
 
-/** The share of the viewport's height a fit frames in: what the strip over its top leaves
- * (`clearTop` CSS pixels of a `height`-pixel viewport), never under half of it; 1 with no strip. */
+/** The share of the viewport's height a fit frames in: what the chrome over its top and bottom leaves
+ * (`clearTop` CSS pixels of a `height`-pixel viewport), never under half of it; 1 with no chrome. */
 export function fitRoom(clearTop, height) {
   if (!(Number(clearTop) > 0) || !(Number(height) > 0)) return 1;
   return Math.max(1 - Number(clearTop) / Number(height), 0.5);
@@ -33,9 +33,8 @@ const MAX_INSET = 0.5;
  * Returns a plan; never mutates the camera, controls or saved view. Without a
  * `padding` the viewport's own applies (`interactiveFitPadding`); a number is
  * both axes' padding (a library card's picture). `room`: the share of the height
- * under the view's tool strip (`fitRoom`), the bottom of the viewport: the box is
- * fitted in it and centred in it, as a flat view's fit keeps clear of the strip, so
- * the target stands above the box's centre by half of what the strip takes.
+ * the chrome leaves (`fitRoom`): fitted there, with the camera view offset centring the picture
+ * between the toolbar and Quick Edit while leaving the orbit target at the model centre.
  * `insetLeft`: the share of the viewport's width that chrome covers at its left (an
  * FEA result's Study panel); `insetBottom`, the share of its height chrome covers at
  * its foot (a colour bar): the box is fitted into what they leave of the room too,
@@ -99,10 +98,9 @@ export function interactiveCameraFrameForBounds(THREE, {
   if (camera.isOrthographicCamera) {
     distance = fitDistanceForRadius(camera, frame.radius, { aspect: fullAspect, minRadius, padding: Math.max(roomPadding.x, roomPadding.y) });
   }
-  // Centred in the room: the room's middle stands (1 - share) of the half height under the viewport's, less
-  // what the foot covers; and right of the middle by what the left covers, the camera panned to match.
+  // FEA-only chrome insets pan the target; the shared toolbar clearance uses the camera view offset.
   const halfTall = camera.isOrthographicCamera ? halfHeight : distance * verticalSlope;
-  const target = frame.center.clone().addScaledVector(screenUp, (1 - share - coveredBelow) * halfTall)
+  const target = frame.center.clone().addScaledVector(screenUp, -coveredBelow * halfTall)
     .addScaledVector(right, -covered * halfTall * fullAspect);
   return {
     ...frame, halfHeight, distance, direction, up,

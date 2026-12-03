@@ -9,7 +9,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollArea } from "@cad/ui/primitives/scroll-area";
 import { ToolStackContext } from "../../kit/tools/ToolStack.jsx";
 import { goneFromEngine } from "../useXbfScene.js";
-import { WORKSPACE_SELECTION_COLOR } from "./editLayout.js";
 import { rollbackExport } from "./rollbackExport.js";
 import { useXbfCadMode } from "./useXbfCadMode.jsx";
 
@@ -55,7 +54,7 @@ export function useXbfCadSurface(state, { tree, isolatedIds, error, setChosen, o
   // A face picked names the feature that made it, in CAD mode (`nameChips`).
   const nameChips = cad.nameChips;
   const chips = useMemo(() => nameChips(ownChips), [nameChips, ownChips]);
-  return { ...cad, chips, highlightColor: cad.editing ? WORKSPACE_SELECTION_COLOR : null };
+  return { ...cad, chips, highlightColor: null };
 }
 
 /**

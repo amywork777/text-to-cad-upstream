@@ -88,6 +88,7 @@ it("a host that opens files beside the thread (Studio) moves between them itself
   const { bridge, server } = host({ displayMode: 'fullscreen' }, { openFiles: {} });
   const { container } = render(<App bridge={bridge as any} server={server as any} launch={{ protocol: 7, page: 'viewer', model: '/work/a.step' }} />);
   expect([viewer.props!.chrome, viewer.props!.history, viewer.props!.library]).toEqual(['bare', undefined, undefined]);
+  expect(viewer.props!.host.showGrid).toBeNull(); // The file and studio/gridDefault win over the server’s global grid.
   // Its chat is a column beside the view, not a composer over it: the cube keeps the top-right, as SolidWorks has it.
   const frame = container.firstElementChild as HTMLElement;
   expect([frame.style.getPropertyValue('--cad-viewport-corner-left'), frame.style.getPropertyValue('--cad-host-bottom-inset')]).toEqual(['', '']);

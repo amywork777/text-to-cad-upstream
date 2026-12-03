@@ -1,8 +1,10 @@
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { MousePointer2 } from "lucide-react";
 import { scenePartCount, viewFeaturesForKind } from "@cad/core/common/viewSettings.js";
 import { useExportView } from "../../export/context.js";
 import { useViewerHost } from "../../host/context.js";
+import { useViewerMobile } from "../../file-viewer/responsive.js";
+import { useControlUsage } from "../../usage/controls.js";
 import RendererShell from "../kit/shell/RendererShell.jsx";
 import { usePreviewState, useRendererShell } from "../kit/shell/useRendererShell.js";
 import { usePreviewScene } from "../kit/shell/usePreviewScene.js";
@@ -12,6 +14,8 @@ import { PointerPick } from "../kit/tools/select/usePointerPick.js";
 import { sceneCopyText, useSceneDescribe, useSceneInspect, useSceneReferences } from "../kit/tools/select/sceneReferences.jsx";
 import { sceneMenuEntries } from "../kit/tools/select/sceneMenu.js";
 import { useSceneSelection } from "../kit/tools/select/useSceneSelection.js";
+import { useSceneVisibility } from "../kit/tools/select/useSceneVisibility.js";
+import VisibilityRow from "../kit/tools/select/VisibilityRow.jsx";
 import SceneTreeSection from "../kit/inspector/SceneTreeSection.jsx";
 import { useDeclinedSelectReference, workspaceLoadAlert } from "../workspace/useWorkspaceDocument.js";
 import { useCamChrome, useCamResult } from "./cam/useCamResult.jsx";
@@ -66,6 +70,12 @@ function GlbSurface({ view, document, loaded, cam: { cv, job } }) {
   const selection = useSceneSelection({ scene, requestRender: requestHighlightFrame });
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
+  // What is hidden and isolated (`useSceneVisibility.js`): the scene told, the frame drawn and the file's view saved.
+  const [stored] = useState(() => view.state);
+  const requestVisibilityRender = useCallback(() => { shellRef.current?.requestRender(); shellRef.current?.scheduleStateSave(); }, []);
+  const visibility = useSceneVisibility({ scene, selection, stored, revision: loaded.revision, requestRender: requestVisibilityRender });
+  const visibilityRef = useRef(visibility);
+  visibilityRef.current = visibility;
   // Parts where the file has several meshes to colour, Explode where it has several rigid nodes that draw (`glbScene.js`).
   // A CAM result never explodes: its nodes are the part, the stock and the toolpaths, which mean nothing apart.
   const features = useMemo(() => viewFeaturesForKind("glb", { parts: scenePartCount(scene), explodeParts: camResult.cam ? 0 : scene?.explodeParts || 0 }),
@@ -83,8 +93,8 @@ function GlbSurface({ view, document, loaded, cam: { cv, job } }) {
   measureRef.current = measure;
   const camChosen = Boolean(camResult.choice);
   const escape = useMemo(() => ({
-    active: selection.active || camChosen || measure.drafting || measure.selected.length > 0,
-    // Escape cancels a measurement in progress, then lets go of what is picked.
+    active: selection.active || camChosen || measure.drafting || measure.selected.length > 0 || visibility.isolated.length > 0,
+    // Escape cancels a measurement in progress, then lets go of what is picked, then of the isolation.
     handle: ({ toolInHand = false } = {}) => {
       const now = measureRef.current;
       if (now.drafting) { now.cancelDraft(); return true; }
@@ -92,17 +102,16 @@ function GlbSurface({ view, document, loaded, cam: { cv, job } }) {
       if (toolInHand) return false;
       if (now.selected.length) { now.select([]); return true; }
       if (selectionRef.current.active || camResultRef.current.choice) { clearPicked(); return true; }
+      if (visibilityRef.current.isolated.length) { visibilityRef.current.exitIsolate(); return true; }
       return false;
     }
-  }), [selection.active, camChosen, measure.drafting, measure.selected.length, clearPicked]);
+  }), [camChosen, clearPicked, selection.active, measure.drafting, measure.selected.length, visibility.isolated.length]);
 
   const shell = useRendererShell({
     view, services: document.services, resource: document.resource, modelKey: document.modelKey, revisionKey: loaded.revision,
     features, toolModes: GLB_TOOL_MODES, tool: tools.tool, previewable: true, preview, scene, sceneEffects: true,
     load: { busy: loaded.busy && !scene, updating: loaded.busy && Boolean(scene), progress: loaded.progress, alert: loadAlert },
-    animation: routine, live, escape, deleteSelection: measure.removeSelected,
-    // A CAM result's Show rows and hidden operations, its slice of the file's view.
-    rendererState: camResult.rendererState
+    animation: routine, live, escape, deleteSelection: measure.removeSelected, rendererState: { signatures: { ...visibility.rendererState?.signatures, ...camResult.rendererState?.signatures }, read: () => ({ ...visibility.rendererState?.read(), ...camResult.rendererState?.read() }) }
   });
   shellRef.current = shell;
   useDeclinedSelectReference(document);
@@ -151,14 +160,15 @@ function GlbSurface({ view, document, loaded, cam: { cv, job } }) {
     if (hit && !modifiers?.multiSelect) { measureRef.current.select([]); camResultRef.current.clearChoice(); }
   }, [selection.pick]);
 
-  // The view's menu, under Select (`kit/tools/select/sceneMenu.js`): the reference, Select, the framing.
+  // The view's menu, under Select (`kit/tools/select/sceneMenu.js`): the reference, Select and Isolate, what is shown,
+  // the framing.
   const viewportRef = useRef(null);
   const contextMenuItems = scene && !previewing && shell.toolMode === GLB_TOOL.SELECT ? press => sceneMenuEntries({
     press, viewport: viewportRef.current, scene, selected: selectionRef.current.selected, t,
     copyText: hit => sceneCopyText(shell.frame.resource, [...new Set([...selectionRef.current.selected, hit.id])]),
     onCopy: text => { void Promise.resolve(host.clipboard.writeText(text)).catch(() => {}); },
     onSelect: (hit, selected) => selection.select(hit.id, { multiSelect: selected }),
-    viewer: () => shellRef.current?.frame.viewerRef.current || null
+    viewer: () => shellRef.current?.frame.viewerRef.current || null, visibility
   }) : null;
 
   const zoomToSelection = {
@@ -171,14 +181,21 @@ function GlbSurface({ view, document, loaded, cam: { cv, job } }) {
   // of one node has its one row, and one with no node its one row too, the file's, which picks nothing.
   const tree = useMemo(() => (scene ? scene.nodeTree?.length ? scene.nodeTree : [{ id: "file", label: view.file.name, part: null, children: [] }] : null),
     [scene, view.file.name]);
-  const sidebar = <SceneTreeSection tree={tree} selection={selection} active={!previewing}
+  const sidebar = <SceneTreeSection tree={tree} selection={selection} active={!previewing} visibility={visibility}
     onPick={() => { if (shellRef.current?.toolMode !== GLB_TOOL.SELECT) shellRef.current?.selectTool(GLB_TOOL.SELECT); }} />;
   // What is picked, as the frame reads it: the hover tip, and the chips' cards' rows.
   const described = useSceneDescribe(scene);
   const inspect = useSceneInspect({ scene: previewing ? null : scene, selection, describe: described });
 
-  return <RendererShell shell={shell} tools={strip} contextMenuItems={contextMenuItems} zoomToSelection={zoomToSelection} subToolbar={sceneTools.subToolbar} previewView={previewView}
-    // A CAM result's panel is its Job: its nodes (the part, the stock, the toolpaths) mean nothing apart.
+  // Under Select on a phone, what is hidden or isolated and its way back, under the strip (`VisibilityRow.jsx`): there
+  // the panel is a sheet over the model. A desktop's panel says it over the model's left edge.
+  const usage = useControlUsage();
+  const mobile = useViewerMobile();
+  const visibilityRow = selectActive && mobile ? <VisibilityRow hiddenCount={visibility.hidden.length} disabled={shell.idle}
+    onShowAll={() => { usage.used("hidden_show_all"); visibility.showAll(); }}
+    onUndo={visibility.undoable ? () => { usage.used("hidden_undo"); visibility.undoHide(); } : null}
+    isolatedCount={visibility.isolated.length} onExitIsolate={() => { usage.used("hidden_exit_isolate"); visibility.exitIsolate(); }} /> : null;
+  return <RendererShell shell={shell} tools={strip} contextMenuItems={contextMenuItems} zoomToSelection={zoomToSelection} subToolbar={sceneTools.subToolbar ?? visibilityRow} previewView={previewView}
     inspect={inspect} sidebar={camChrome?.sidebar ?? sidebar}
     references={previewing ? NO_REFERENCES : references} referenceChips={previewing ? NO_REFERENCES : chips} nameReference={nameNode}
     onClearReferences={() => { clearPicked(); measure.select([]); }}

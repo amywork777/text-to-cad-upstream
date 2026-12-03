@@ -154,12 +154,14 @@ export default function ModelView({ launch, sequence, alone = false, bridge, cli
   } : undefined, [homed, history, back, forward]);
   const host = useMemo<Omit<ViewerHost, 'navigation'>>(() => ({
     files: source, fileActions, clipboard: frameClipboard, promptContext, promptFiles, links,
+    // Studio keeps the file’s grid and its host default; other hosts use Jake’s global preference.
+    ...(ownNavigation ? { showGrid: null } : {}),
     // A Quick Edit copied, queued or sent, counted by the CAD app's server for its telemetry.
     usage: { used: feature => { if (feature === 'quickEdit') client.reportActivity({ quickEdit: true }); },
       // The controls a person used, and how long a tool was up, counted by the shared viewer.
       controls: counts => client.reportActivity({ controls: counts }) },
     environment: { colorScheme, locale, platform },
-  }), [client, source, fileActions, promptContext, promptFiles, links, colorScheme, locale, platform]);
+  }), [client, source, fileActions, promptContext, promptFiles, links, colorScheme, locale, platform, ownNavigation]);
 
   // Every view is under the navbar, the file handler's too: it carries the host's controls and the panels' toggles.
   // Studio (studio-base) names the file in its own tab and keeps its menu there, so its views have no navbar: the view
