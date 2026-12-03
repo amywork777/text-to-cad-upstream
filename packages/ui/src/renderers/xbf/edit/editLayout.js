@@ -9,10 +9,6 @@ import { useCallback } from "react";
  */
 export const LAYOUTS = Object.freeze(["manual", "ai"]);
 
-/** A pick on the model laid out for modeling it by hand (the workspace), and what the pointer rests on: orange, as the
- * design has the selection (its walkthrough's selected face). The ai layout keeps the viewer's own colour. */
-export const WORKSPACE_SELECTION_COLOR = "#ff9a2e";
-
 /**
  * What the switch between the layouts hangs on, from edit mode (`useEditMode`): `editable` once the
  * server says the file has a part script (the two layouts; a build that failed still has them), and

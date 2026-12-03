@@ -68,15 +68,12 @@ export function inlineHeight(width: number, maxHeight?: number): number {
  * told. The one element either way, so going full size keeps the view (and its model) as it is.
  */
 function Frame({ bridge, context, insets, inline = false, floatingComposer = false, overlay = null, children }: { bridge: Bridge; context: HostContext; insets: NonNullable<HostContext['safeAreaInsets']>; inline?: boolean; floatingComposer?: boolean; overlay?: ReactNode; children: ReactNode }) {
-  // Studio (studio-base): a host that opens files beside its chat (`openFiles`) centres the strip and Quick Edit on the
-  // model's area, past a docked panel (`ViewFrame.jsx`, `data-cad-centre-on-model`).
+  // Studio (studio-base): identify hosts that open files beside their chat.
   const studio = !inline && Boolean(bridge.hostCapabilities.openFiles);
   // Where the host's composer floats over the page instead of taking room from it: the room it
-  // covers, which lists scroll clear of. Keep the cube on the opposite side (its top-left) so a tab's
-  // composer or sidebar chat button never covers it.
+  // covers, which lists scroll clear of. The cube stays in the top-right corner.
   const floating = {
-    ...(floatingComposer ? { '--cad-host-bottom-inset': `${context.safeAreaInsets?.bottom || 0}px`,
-      '--cad-viewport-corner-left': '2px', '--cad-viewport-corner-right': 'auto' } : {}),
+    ...(floatingComposer ? { '--cad-host-bottom-inset': `${context.safeAreaInsets?.bottom || 0}px` } : {}),
     // Studio (studio-base): the cube a chrome inset in from the right edge, clear of the window's.
     ...(studio ? { '--cad-viewport-corner-right': '8px' } : {}),
   } as CSSProperties;

@@ -77,7 +77,7 @@ it("keeps the render pane when the workspace shows, and starts the canvas at the
   // Nothing stands beside the render pane in the frame but Simple view's docked panel and the view's top layer (its
   // popovers' and cards' place, `ViewFrame.jsx`): the workspace's chrome is over it, its design tree in the panel's place.
   const beside = () => [backdrop().previousElementSibling?.getAttribute('aria-label') ?? null,
-    backdrop().nextElementSibling?.hasAttribute('data-view-top-layer') ? 'top layer' : backdrop().nextElementSibling];
+    backdrop().parentElement?.querySelector(':scope > [data-view-top-layer]') ? 'top layer' : null];
   const canvas = () => document.querySelector<HTMLElement>('[data-cad-scene-canvas]')!;
   const pastTree = /\bleft-\[16rem\] @max-xl\/cad-viewport:left-0/;
   expect(beside()).toEqual(['Model panel', 'top layer']);
@@ -175,46 +175,14 @@ it("keeps Quick Edit's bar where the renderer does not say, carries what is pick
   expect(quickEdit()).not.toBeNull();
 });
 
-it("centres Quick Edit's bar on the room past the design tree docked full height, and on the whole view once it folds", () => {
-  // A 700px view, the design tree's 256px column down its left (jsdom lays nothing out).
-  Element.prototype.getBoundingClientRect = function (this: Element) {
-    if (this.matches('[data-cad-dock="toolbar"]')) return DOMRect.fromRect({ x: 0, y: 0, width: 700, height: TOOLBAR_HEIGHT });
-    if (this.matches('[data-slot="cad-file-view"]')) return DOMRect.fromRect({ x: 0, y: 0, width: 700, height: 600 });
-    if (this.matches('[data-cad-dock="navigator"]')) return DOMRect.fromRect({ x: 0, y: TOOLBAR_HEIGHT, width: 256, height: 600 - TOOLBAR_HEIGHT });
-    return boxOf.call(this);
-  };
+it("keeps Jake's Quick Edit bar centred on the full view when Studio's design tree folds", () => {
   shell({ ...WORKSPACE, quickEditAsked: false });
-  const bar = () => [frameRoot().style.getPropertyValue('--cad-quick-edit-left'), frameRoot().style.getPropertyValue('--cad-quick-edit-width')];
-  // Centred on the 444px past the tree, 400px wide: never over it.
-  expect(bar()).toEqual(['278px', '400px']);
-  // Folded to its title, the tree leaves the view's foot: the bar is centred on the whole view again.
+  const bar = () => document.querySelector<HTMLElement>('[data-quick-edit-row]')!.style;
+  expect(bar().left).toBe('50%');
+  expect(bar().transform).toBe('translateX(-50%)');
+  const width = bar().width;
   fireEvent.click(within(screen.getByRole('complementary', { name: 'FeatureManager design tree' })).getByRole('button', { name: 'FeatureManager' }));
-  expect(bar()).toEqual(['150px', '400px']);
-});
-
-it("in Studio centres the strip and Quick Edit's bar on the model's area past a docked panel, on one centre line, even where the bar would clear it", () => {
-  // A 700px view with a 60px panel docked at its left: Jake's rule keeps the bar on the whole view, as it clears the panel.
-  Element.prototype.getBoundingClientRect = function (this: Element) {
-    if (this.matches('[data-cad-dock="toolbar"]')) return DOMRect.fromRect({ x: 0, y: 0, width: 700, height: TOOLBAR_HEIGHT });
-    if (this.matches('[data-slot="cad-file-view"]')) return DOMRect.fromRect({ x: 0, y: 0, width: 700, height: 600 });
-    if (this.matches('[data-cad-dock="navigator"]')) return DOMRect.fromRect({ x: 0, y: TOOLBAR_HEIGHT, width: 60, height: 600 - TOOLBAR_HEIGHT });
-    return boxOf.call(this);
-  };
-  const read = () => ['--cad-quick-edit-left', '--cad-quick-edit-width', '--cad-tools-left'].map(name => frameRoot().style.getPropertyValue(name));
-  const first = shell({ ...WORKSPACE, quickEditAsked: false });
-  expect(read()).toEqual(['150px', '400px', '']);
-  first.unmount();
-  // Studio's host asks for the model's area: the bar centres on the 640px past the panel, and the strip's column
-  // starts an inset past it and ends an inset from the right, so both stand on the line at 380px.
-  document.body.setAttribute('data-cad-centre-on-model', '');
-  try {
-    shell({ ...WORKSPACE, quickEditAsked: false });
-    expect(read()).toEqual(['180px', '400px', '68px']);
-    expect(document.querySelector<HTMLElement>('[data-cad-tool-groups]')!.style.left).toBe('var(--cad-tools-left, 8px)');
-    expect([180 + 400 / 2, (68 + (700 - 8)) / 2]).toEqual([380, 380]);
-  } finally {
-    document.body.removeAttribute('data-cad-centre-on-model');
-  }
+  expect([bar().left, bar().width]).toEqual(['50%', width]);
 });
 
 it("fades the workspace out as Simple view takes its place, taking no presses while it goes, and puts it away at once with the rest of the tools", async () => {

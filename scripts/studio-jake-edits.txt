@@ -1,12 +1,11 @@
 # Jake's files that studio-base changes or removes (AGENTS.md, On studio-base). Checked by
 # scripts/studio-jake-edits.sh; add a line only on purpose, and take one off when its change
 # moves into Studio's own files or lands in Jake's repository.
-# Jake base: 1858718d6af437d5241e7770669c430fca8967c3
+# Jake base: 5b6f37afd5619b95b931b6967fa02f90900dc17b
 .github/workflows/test.yml
 .muse-plugin/plugin.json
 AGENTS.md
 README.md
-apps/api/README.md
 apps/api/src/events.mjs
 apps/docs/src/app/privacy-policy/page.tsx
 apps/docs/src/components/feature-art.tsx
@@ -96,6 +95,7 @@ packages/cad/src/cad_server/engine/docs/models.md
 packages/cad/src/cad_server/engine/docs/viewer-and-snapshot.md
 packages/cad/src/cad_server/engine/models.py
 packages/cad/src/cad_server/mcp/server.py
+packages/cad/src/cad_server/navigation.py
 packages/cad/src/cad_server/plugin/source.py
 packages/cad/src/cad_server/viewer/content_types.py
 packages/cad/src/cad_server/viewer/engine_app.py
@@ -106,6 +106,7 @@ packages/cad/src/cad_server/viewer/prompt_files.py
 packages/cad/src/cad_server/viewer/recents.py
 packages/cad/src/cad_server/viewer/scanner.py
 packages/core/src/client/client.js
+packages/core/src/client/client.test.js
 packages/core/src/client/promptFiles.js
 packages/core/src/client/promptFiles.test.js
 packages/core/src/client/types.ts
@@ -115,6 +116,7 @@ packages/core/src/common/themeSettings.js
 packages/core/src/common/viewSettings.js
 packages/core/src/common/viewSettings.test.js
 packages/core/src/lib/documentTypes.generated.js
+packages/core/src/lib/navigationGizmo.js
 packages/core/src/lib/render/glbMeshData.js
 packages/core/src/lib/render/glbScene.js
 packages/core/src/lib/render/glbScene.test.js
@@ -166,6 +168,7 @@ packages/ui/src/host/types.ts
 packages/ui/src/i18n/locales/en.js
 packages/ui/src/i18n/locales/ja.js
 packages/ui/src/i18n/locales/ko.js
+packages/ui/src/i18n/locales/tr.js
 packages/ui/src/i18n/locales/zh-CN.js
 packages/ui/src/i18n/locales/zh-TW.js
 packages/ui/src/primitives/scroll-area.jsx
@@ -186,9 +189,11 @@ packages/ui/src/renderers/glb/useGlbAnimation.js
 packages/ui/src/renderers/glb/useGlbAnimation.test.tsx
 packages/ui/src/renderers/harness/index.tsx
 packages/ui/src/renderers/harness/xbfScenario.mjs
+packages/ui/src/renderers/kit/camera/AxisGizmo.test.tsx
 packages/ui/src/renderers/kit/camera/ViewPlaneControl.js
+packages/ui/src/renderers/kit/camera/navigationGizmo.test.js
 packages/ui/src/renderers/kit/camera/runtimeCamera.js
-packages/ui/src/renderers/kit/camera/runtimeCamera.test.js
+packages/ui/src/renderers/kit/camera/useNavigationGizmo.js
 packages/ui/src/renderers/kit/camera/viewportCameraFit.js
 packages/ui/src/renderers/kit/camera/viewportCameraFit.test.js
 packages/ui/src/renderers/kit/inspector/FileSheet.js
@@ -206,6 +211,7 @@ packages/ui/src/renderers/kit/shell/RendererShell.jsx
 packages/ui/src/renderers/kit/shell/RendererSurfaces.test.tsx
 packages/ui/src/renderers/kit/shell/ShellChrome.test.tsx
 packages/ui/src/renderers/kit/shell/ShellViewport.jsx
+packages/ui/src/renderers/kit/shell/ShellViewportCube.test.tsx
 packages/ui/src/renderers/kit/shell/ViewFrame.jsx
 packages/ui/src/renderers/kit/shell/ViewportTopRight.jsx
 packages/ui/src/renderers/kit/shell/ZoomControl.jsx
@@ -304,6 +310,7 @@ tests/python/packages/cad/engine/test_document_migrations.py
 tests/python/packages/cad/engine/test_dxf.py
 tests/python/packages/cad/engine/test_look.py
 tests/python/packages/cad/engine/test_materials.py
+tests/python/packages/cad/engine/test_pool_recovery.py
 tests/python/packages/cad/engine/test_render.py
 tests/python/packages/cad/engine/test_render_material_transport.py
 tests/python/packages/cad/engine/test_serve.py
@@ -319,9 +326,11 @@ tests/python/packages/cad_server/mcp/codex_contract.json
 tests/python/packages/cad_server/mcp/test_server.py
 tests/python/packages/cad_server/test_cli_commands.py
 tests/python/packages/cad_server/test_core_imports.py
+tests/python/packages/cad_server/test_navigation.py
 tests/python/packages/cad_server/test_public_surface.py
 tests/python/packages/cad_server/viewer/test_exports.py
 tests/python/packages/cad_server/viewer/test_http_layer.py
+tests/python/packages/cad_server/viewer/test_navigation_route.py
 tests/python/packages/cad_server/viewer/test_prompt_files.py
 tests/python/packages/cad_server/viewer/test_scanner.py
 tests/python/packages/fea/test_fea.py
