@@ -56,6 +56,7 @@ packages/cad/src/cad/engine/export/tree.py
 packages/cad/src/cad/engine/export/viewer.py
 packages/cad/src/cad/engine/kernel/memo.py
 packages/cad/src/cad/engine/model.py
+packages/cad/src/cad/engine/parameters.py
 packages/cad/src/cad/engine/previous.py
 packages/cad/src/cad/engine/render/__init__.py
 packages/cad/src/cad/engine/render/board.py
@@ -243,6 +244,9 @@ packages/ui/src/renderers/kit/tools/quick-edit/quickEditPrompt.js
 packages/ui/src/renderers/kit/tools/select/usePointerPick.js
 packages/ui/src/renderers/kit/tools/select/usePointerPick.test.tsx
 packages/ui/src/renderers/kit/tools/stripTouch.js
+packages/ui/src/renderers/kit/view-settings/useViewSettings.js
+packages/ui/src/renderers/kit/view-settings/viewSettingsStore.js
+packages/ui/src/renderers/kit/view-settings/viewerDisplaySettings.js
 packages/ui/src/renderers/kit/viewport/framePresentation.js
 packages/ui/src/renderers/kit/viewport/framePresentation.test.js
 packages/ui/src/renderers/kit/viewport/useFlatCanvasView.js
@@ -310,6 +314,7 @@ tests/python/packages/cad/engine/test_document_migrations.py
 tests/python/packages/cad/engine/test_dxf.py
 tests/python/packages/cad/engine/test_look.py
 tests/python/packages/cad/engine/test_materials.py
+tests/python/packages/cad/engine/test_parameters.py
 tests/python/packages/cad/engine/test_pool_recovery.py
 tests/python/packages/cad/engine/test_render.py
 tests/python/packages/cad/engine/test_render_material_transport.py
