@@ -954,7 +954,7 @@ def _one_region(drawn: dict, block, what: str) -> str:
 
 
 def plan(spec: dict, *, steps: list[dict], shape, level: int, units: str, literals: dict, root: Path, parse,
-         bar: int | None = None) -> Plan:
+         bar: int | None = None, parameter_solver=None) -> Plan:
     """A command (``spec``: its ``command``, the ``selection`` it acts on, its ``inputs`` as
     typed and the history ``feature`` it copies) made into the part's script. ``parse`` reads a
     typed number (plain arithmetic allowed). With ``replace`` (a feature's history row) it is Edit
@@ -1030,10 +1030,12 @@ def plan(spec: dict, *, steps: list[dict], shape, level: int, units: str, litera
     fixed = None if kept is not None and selection and picked_var else kept
 
     def same(role: str, value: float, fresh: str) -> str:
-        """``fresh``, unless Edit Feature left this value as it was: then the line's own code for it."""
+        """Keep the expression when unchanged or when its driving parameter can be updated."""
         if kept is not None and role in kept.codes:
             written, was = kept.codes[role]
             if math.isclose(float(value), was, rel_tol=1e-9, abs_tol=1e-9):
+                return written
+            if parameter_solver is not None and parameter_solver(written, was, value, body, edits, steps, old.lineno):
                 return written
         return fresh
 
