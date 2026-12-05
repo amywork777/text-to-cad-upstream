@@ -15,8 +15,8 @@ documents are saved to the cache, past the memory budget what no page watches le
 (**Document lifetime**), and past the workers' memory cap, or under the system's memory pressure,
 idle workers go (below). It holds a pool of warm workers, one per model script and Python (and one for
 the documents no worker built), each a process whose memo lives as long as it does, and one standby.
-Its rules are a standard pool's and one ceiling on a busy process (below): no admission guess, no
-refusal; the operating system does the rest. (What the daemon itself holds, the documents and their
+Outside Studio, its rules are a standard pool's and one ceiling on a busy process (below): no admission
+reservation. Studio adds the shared admission budget described below. (What the daemon itself holds, the documents and their
 tessellations, is under one memory budget: **Document lifetime**.)
 
 - **A cap.** At most `CAD_ENGINE_WORKERS` workers are alive (default: the machine's
@@ -107,7 +107,7 @@ answers in frames; today's children keep their bulk in frames as they always hav
 document's xbf, a version's meshes sent to a render process, a picture). Not services: the build's
 STEP reader (the worker's own child for one build), the meshing and reading pools (the library's,
 which run with no daemon too) and the processes that outlive the engine (the telemetry sender, a new release's
-setup an update runs). A known limit: the meshing and reading pools' memory, and the STEP reader's
+setup an update runs). Outside Studio, the meshing and reading pools' memory, and the STEP reader's
 and its helpers', count toward neither cap (12 processes and 3.2 GB measured with the meshing pool started on a 10-core
 machine, below; 2.3 GB parsing a 354 MB STEP).
 
@@ -246,3 +246,28 @@ budget: read again from its file when asked), with the bytes it holds. It
 also says its `version` (its release), its `installation` (the version it runs as) and what uses it -- `holders`, `watched` (the documents pages watch), `busy`
 (builds and draws running) and `active` (HTTP work underway) -- what a later release's engine asks of
 an earlier one before it takes its port (**Starting and updating**).
+
+
+## Studio admission budget
+
+`CAD_STUDIO_ENGINE=1` enables `cad.engine.studio_memory`. The existing
+`CAD_ENGINE_WORKER_RSS_MB` is also the admission budget for the daemon and its live process tree,
+including mesh/read pools and worker descendants. Each kernel slot reserves 512 MiB (approximately
+the measured small-part worker footprint); actual footprint above that reservation counts too.
+Process-tree discovery never signals a discovered PID. Idle supervised processes still follow the
+existing retirement policy, now using the unified charge. Resident reporting/retirement samples
+are cached for at most half a second; admission always takes a fresh sample under a cross-process lock.
+
+A pool reserves its maximum capacity before construction, reducing its worker count to the slots
+available. Replacement children reuse those reserved slots. A request with no room fails with
+`MemoryError` before spawning rather than waiting while its parent holds another slot; this avoids
+nested reader/build deadlocks. Closing a pool releases unused slots but counts children still alive.
+A failed spawn releases its reservation. The runtime ledger lives in the engine directory and is
+reset by the next daemon; ordinary library calls and non-Studio engines keep their previous behavior.
+
+This is not an OS-enforced hard limit: native allocations can grow after admission, shared pages may
+be counted more than once, and an arbitrary descendant's spawn is not intercepted. Its observed
+footprint counts against subsequent admission. Existing per-process runaway handling remains in place.
+No-room requests can fail even when closing another view or retiring an idle pool would make room;
+there is no automatic retry or cancellation of a busy parent. The pool hook uses Python's private
+`_spawn_process` to associate real children with reserved slots and must be checked on supported Python versions.

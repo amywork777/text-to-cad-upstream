@@ -58,6 +58,7 @@ packages/cad/src/cad/engine/kernel/memo.py
 packages/cad/src/cad/engine/model.py
 packages/cad/src/cad/engine/parameters.py
 packages/cad/src/cad/engine/previous.py
+packages/cad/src/cad/engine/reader.py
 packages/cad/src/cad/engine/render/__init__.py
 packages/cad/src/cad/engine/render/board.py
 packages/cad/src/cad/engine/render/drawing.py
@@ -93,8 +94,10 @@ packages/cad/src/cad_server/engine/docs/document-types-and-integrations.md
 packages/cad/src/cad_server/engine/docs/exports.md
 packages/cad/src/cad_server/engine/docs/layout.md
 packages/cad/src/cad_server/engine/docs/models.md
+packages/cad/src/cad_server/engine/docs/server-and-workers.md
 packages/cad/src/cad_server/engine/docs/viewer-and-snapshot.md
 packages/cad/src/cad_server/engine/models.py
+packages/cad/src/cad_server/engine/supervisor.py
 packages/cad/src/cad_server/mcp/server.py
 packages/cad/src/cad_server/navigation.py
 packages/cad/src/cad_server/plugin/source.py

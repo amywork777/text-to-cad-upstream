@@ -621,6 +621,8 @@ def _reportable(report: dict[str, Any]) -> bool:
 
 class Daemon:
     def __init__(self, cap: int | None = None, port: int | None = None) -> None:
+        from cad.engine.studio_memory import configure
+        configure()
         self.port = port  # ``cad server start --port``: the HTTP port this engine must take, or None
         self.port_source = ""  # where the HTTP port the server took came from (``bind``)
         self.port_because = ""  # a rolled port: who holds the default one
