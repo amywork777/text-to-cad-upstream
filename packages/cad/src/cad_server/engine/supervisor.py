@@ -333,7 +333,9 @@ class Process:
         argv = [python if part == "{python}" else part for part in service.command]
         if standby and service.standby is not None:
             argv.extend(service.standby.args)
-        popen = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        from cad.engine.studio_memory import spawn
+
+        popen = spawn(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                  env=env, cwd=_home(service, label, cwd), **places.windowless())
         if spawned is not None:
             spawned(popen)
@@ -956,7 +958,10 @@ class Supervisor:
         """The resident memory of every process, in MiB, as each last said it (call with the lock
         held): the live ones' and the ready standbys'."""
         standing = [slot.ready for slot in self.standbys.values() if slot.ready is not None]
-        return float(sum(process.rss or 0 for process in [*self.table.values(), *standing]))
+        from cad.engine.studio_memory import resident
+
+        unified = resident()
+        return unified if unified is not None else float(sum(process.rss or 0 for process in [*self.table.values(), *standing]))
 
     def resident(self) -> float:
         with self.lock:
@@ -997,7 +1002,7 @@ class Supervisor:
                 return max(process.rss or 0.0, charged.get(id(process), 0.0))
 
             every = [*self.table.values(), *(ready for _slot, ready in standing.values())]
-            total = sum(size(process) for process in every)
+            total = max(self._resident(), sum(size(process) for process in every))
             target = None if cap is None else cap * (PRESSURE_SHARE if pressure else 1.0)
             candidates = [(process.service.standby.rank, process.used, process) for _slot, process in standing.values()]
             candidates += [(self._rank(process), process.used, process) for process in self.table.values()

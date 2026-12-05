@@ -517,7 +517,9 @@ def _process_pool(workers: int, **options: Any) -> concurrent.futures.ProcessPoo
         context = multiprocessing.get_context("spawn")
         if not found["own"]:
             context = _spawn_in(context, found["python"], found["path"])
-        return concurrent.futures.ProcessPoolExecutor(workers, mp_context=context, **options)
+        from cad.engine.studio_memory import process_pool
+
+        return process_pool(workers, mp_context=context, **options)
     except (ImportError, OSError, NotImplementedError, ValueError) as error:
         where = "" if found["own"] else f" in {found['python']}"
         raise KernelProcessesUnavailable(
