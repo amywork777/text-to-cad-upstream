@@ -504,14 +504,15 @@ def never_start_engine() -> None:
 
 
 class _Builds:
-    """The parts built again after a change: one batch at a time, in order. Each build is a child
+    """The parts built again after a change: one queued request per script, in arrival order. Each build is a child
     process tracked by its handle, so closing the service ends the one running (``stop``). The
     status says each batch's scripts by name and their documents by id (``document_of``)."""
 
     def __init__(self, python: tuple[str, ...]) -> None:
         self.python = python
         self._lock = threading.Lock()
-        self._batches: queue.Queue[tuple[int, list[Path]]] = queue.Queue()
+        self._ready = threading.Condition(self._lock)
+        self._queued: dict[str, tuple[int, Path]] = {}
         self._batch = 0
         self._running: subprocess.Popen | None = None
         self._stopped = False
@@ -522,12 +523,18 @@ class _Builds:
 
     def start(self, scripts: list[Path]) -> None:
         with self._lock:
+            if self._stopped:
+                return
+            scripts = list({str(path.resolve()): path for path in scripts}.values())
             self._batch += 1
             self.status = {"scripts": [path.name for path in scripts], "documents": [document_of(path) for path in scripts],
                            "done": 0, "error": None}
             for path in scripts:
-                self._waiting[str(Path(path).resolve())] = self._waiting.get(str(Path(path).resolve()), 0) + 1
-            self._batches.put((self._batch, list(scripts)))
+                key = str(path.resolve())
+                if key not in self._queued:
+                    self._waiting[key] = self._waiting.get(key, 0) + 1
+                self._queued[key] = (self._batch, path)
+            self._ready.notify()
 
     def snapshot(self) -> dict:
         with self._lock:
@@ -542,6 +549,12 @@ class _Builds:
         """No more builds, and the one running ended: by the process this service started."""
         with self._lock:
             self._stopped = True
+            for key in self._queued:
+                self._waiting[key] -= 1
+                if self._waiting[key] == 0:
+                    del self._waiting[key]
+            self._queued.clear()
+            self._ready.notify()
             running, self._running = self._running, None
         _end(running)
 
@@ -576,19 +589,22 @@ class _Builds:
 
     def _work(self) -> None:
         while True:
-            batch, scripts = self._batches.get()
-            for script in scripts:
-                error = self._build(script)
-                with self._lock:
-                    key = str(Path(script).resolve())
-                    self._waiting[key] = self._waiting.get(key, 1) - 1
-                    if self._waiting[key] <= 0:
-                        del self._waiting[key]
-                    if batch != self._batch:
-                        continue  # a newer change's batch is the one shown; this one still finishes
-                    if error:
-                        self.status["error"] = f"{script.name}: {error}"
-                    self.status["done"] += 1
+            with self._ready:
+                self._ready.wait_for(lambda: self._stopped or self._queued)
+                if self._stopped:
+                    return
+                key = next(iter(self._queued))
+                batch, script = self._queued.pop(key)
+            error = self._build(script)
+            with self._lock:
+                self._waiting[key] -= 1
+                if self._waiting[key] == 0:
+                    del self._waiting[key]
+                if batch != self._batch:
+                    continue
+                if error:
+                    self.status["error"] = f"{script.name}: {error}"
+                self.status["done"] += 1
 
 
 def _last_said(said: str | None) -> str:
