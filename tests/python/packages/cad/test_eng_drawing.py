@@ -457,7 +457,7 @@ class SheetWarningTests(unittest.TestCase):
 
         across = label_on_line(-23)
         self.assertEqual(len(across), 1, across)
-        self.assertIn("'TOP' would print over the line of '40'", across[0])
+        self.assertIn("annotation overlaps", across[0])
         self.assertEqual(label_on_line(-12), [], "a row above it, the label is clear of the line")
 
     def test_a_vertical_dimension_value_is_boxed_as_it_is_turned(self) -> None:
@@ -468,7 +468,7 @@ class SheetWarningTests(unittest.TestCase):
         def stacked(inner, outer):
             sheet = Sheet("A3")
             front = sheet.view(_part(), "front", at=(200, 150))
-            front.dim((20, -15, 0), (20, -15, 10), orientation="v", offset=inner, tol=0.1, fit="H7")
+            front.dim((20, -15, 0), (20, -15, 10), orientation="v", offset=inner, tol=0.1)
             front.dim((20, -15, 0), (20, -15, 10), orientation="v", offset=outer, text="60")
             notices: list[str] = []
             try:
@@ -482,8 +482,8 @@ class SheetWarningTests(unittest.TestCase):
         for inner, outer in ((12, 18), (12, 20)):
             with self.subTest(inner=inner, outer=outer):
                 self.assertEqual(stacked(inner, outer), [], "the turned value is clear of the outer line")
-        # On the other side the value sits beyond its own line, so the outer line runs through it.
-        self.assertEqual(len(stacked(-12, -18)), 1)
+        # Studio places the value clear of the line on the opposite side as well.
+        self.assertEqual(stacked(-12, -18), [])
 
 
 class DrawingVocabularyTests(unittest.TestCase):

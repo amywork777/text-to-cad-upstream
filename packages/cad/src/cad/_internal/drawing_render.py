@@ -571,11 +571,16 @@ def _draw_sheet(sheet: Sheet, *, index: int, count: int, label: str, warnings: l
 
     def overlaps(value: str, over: str, box: tuple[float, float, float, float]) -> None:
         """Says `value` is printed over `over`: another's text, quoted, or a dimension's line."""
-        raise _Crowded(
+        message = (
             f"annotation overlaps: {value.strip()!r} would print over {over} "
             f"around ({box[0]:.0f}, {box[1]:.0f}). Give the view more room "
             "(three_views(gap=...), a larger sheet), or place one of them with offset=."
         )
+        if over.startswith("the line of "):
+            if warnings is not None:
+                warnings.append(message)
+        else:
+            raise _Crowded(message)
 
     def claim(value: str, box: tuple[float, float, float, float]) -> None:
         hit = next((repr(other.strip()) for other, taken in claimed if _overlap(box, taken)), None)
