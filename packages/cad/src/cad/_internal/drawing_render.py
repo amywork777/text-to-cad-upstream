@@ -374,6 +374,12 @@ def _draw_aux_arrows(msp, sheet: Sheet, drawn: dict, text, th: float) -> None:
              TextEntityAlignment.MIDDLE_CENTER, "NOTES")
 
 
+def _overlap(box: tuple[float, float, float, float], taken: tuple[float, float, float, float]) -> bool:
+    """Whether two boxes share any area. A line is a box of no height (or width), which a box
+    crosses only by spanning it, never by touching it."""
+    return box[0] < taken[2] and box[2] > taken[0] and box[1] < taken[3] and box[3] > taken[1]
+
+
 def _render_sheet(sheet: Sheet, *, index: int, count: int, label: str, warnings: list | None = None,
                   facts: _Facts | None = None, continued: dict | None = None):
     """Build the ezdxf document for one sheet. Returns the document.
@@ -518,35 +524,71 @@ def _draw_sheet(sheet: Sheet, *, index: int, count: int, label: str, warnings: l
     dimension_lines: list[tuple[tuple[float, float], tuple[float, float]]] = []
     leaders: list[tuple[tuple[float, float], ...]] = []
 
-    def claim_rendered(dimension) -> None:
+    dim_lines: list[tuple[str, tuple[float, float, float, float]]] = []
+
+    def claim_rendered(dimension, horizontal: bool | None = None) -> None:
         """A dimension's VALUE lives as MTEXT inside its rendered block, not as
-        TEXT on the sheet, so it is registered from there once it is drawn."""
+        TEXT on the sheet, so it is registered from there once it is drawn; so is
+        a linear dimension's line (``horizontal``), the block's LINE along it."""
         try:
             block = doc.blocks.get(dimension.dxf.geometry)
         except Exception:  # noqa: BLE001 - a dimension with no block draws nothing to collide with
             return
+        own = len(claimed)
+        values = []
         for entity in block:
             if entity.dxftype() != "MTEXT":
                 continue
             value = str(entity.text or "")
+            values.append(value)
             height = float(entity.dxf.char_height or th)
             width, tall = _mtext_extent(value, height)
-            # A vertical dimension's value is turned with its line: its box is too.
-            turn = math.radians(float(entity.dxf.get("rotation", 0.0) or 0.0))
+            # A vertical dimension's value is drawn turned 90 degrees: its box is the turned text's.
+            turn = math.radians(entity.get_rotation())
             width, tall = (abs(width * math.cos(turn)) + abs(tall * math.sin(turn)),
                            abs(width * math.sin(turn)) + abs(tall * math.cos(turn)))
             insert = entity.dxf.insert
-            claim(value, (insert.x - width / 2, insert.y - tall / 2, insert.x + width / 2, insert.y + tall / 2))
+            claim(value, (insert.x - width / 2, insert.y - tall / 2,
+                          insert.x + width / 2, insert.y + tall / 2))
+        if horizontal is None:
+            return
+        value = " ".join(values) or "a dimension"
+        said = False
+        for entity in block:
+            if entity.dxftype() != "LINE":
+                continue
+            start, end = entity.dxf.start, entity.dxf.end
+            # The extension lines run across the dimension; only the line along it is its line.
+            if (abs(start.y - end.y) < 1e-6) != horizontal or (abs(start.x - end.x) < 1e-6) == horizontal:
+                continue
+            line = (min(start.x, end.x), min(start.y, end.y), max(start.x, end.x), max(start.y, end.y))
+            # Its own value sits on its line by design; only another's text is printed across it.
+            hit = next((other for other, taken in claimed[:own] if _overlap(line, taken)), None)
+            if hit is not None and not said:
+                overlaps(hit, f"the line of {value.strip()!r}", line)
+                said = True
+            dim_lines.append((value, line))
+
+    def overlaps(value: str, over: str, box: tuple[float, float, float, float]) -> None:
+        """Says `value` is printed over `over`: another's text, quoted, or a dimension's line."""
+        message = (
+            f"annotation overlaps: {value.strip()!r} would print over {over} "
+            f"around ({box[0]:.0f}, {box[1]:.0f}). Give the view more room "
+            "(three_views(gap=...), a larger sheet), or place one of them with offset=."
+        )
+        if over.startswith("the line of "):
+            if warnings is not None:
+                warnings.append(message)
+        else:
+            raise _Crowded(message)
 
     def claim(value: str, box: tuple[float, float, float, float]) -> None:
-        for other, taken in claimed:
-            if (box[0] < taken[2] and box[2] > taken[0] and box[1] < taken[3] and box[3] > taken[1]):
-                # Two values in one place read as neither: the sheet is wrong, not cramped.
-                raise _Crowded(
-                    f"annotation overlaps: {value.strip()!r} would print over {other.strip()!r} "
-                    f"around ({box[0]:.0f}, {box[1]:.0f}). Give the view more room "
-                    "(three_views(gap=...), a larger sheet), or place one of them with offset=."
-                )
+        hit = next((repr(other.strip()) for other, taken in claimed if _overlap(box, taken)), None)
+        if hit is None:
+            hit = next((f"the line of {other.strip()!r}" for other, taken in dim_lines if _overlap(box, taken)),
+                       None)
+        if hit is not None:
+            overlaps(value, hit, box)
         claimed.append((value, box))
 
     # What the part's faces say, read once per part however many views show it.
@@ -1353,7 +1395,7 @@ def _draw_sheet(sheet: Sheet, *, index: int, count: int, label: str, warnings: l
                 run = ((max(a[0], b[0]), base[1]), (location[0] + width / 2, base[1])) if horizontal else \
                     ((base[0], max(a[1], b[1])), (base[0], location[1] + width / 2))
                 doc.blocks.get(d.dimension.dxf.geometry).add_line(*run, dxfattribs={"layer": "DIM"})
-            claim_rendered(d.dimension)
+            claim_rendered(d.dimension, None if aligned else horizontal)
             _draw_dimension_symbols(doc, d.dimension)
             if basic:
                 _box_dimension_value(doc, d.dimension)
