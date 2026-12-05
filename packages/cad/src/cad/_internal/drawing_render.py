@@ -1390,7 +1390,7 @@ def _draw_sheet(sheet: Sheet, *, index: int, count: int, label: str, warnings: l
                 run = ((max(a[0], b[0]), base[1]), (location[0] + width / 2, base[1])) if horizontal else \
                     ((base[0], max(a[1], b[1])), (base[0], location[1] + width / 2))
                 doc.blocks.get(d.dimension.dxf.geometry).add_line(*run, dxfattribs={"layer": "DIM"})
-            claim_rendered(d.dimension, horizontal)
+            claim_rendered(d.dimension, None if aligned else horizontal)
             _draw_dimension_symbols(doc, d.dimension)
             if basic:
                 _box_dimension_value(doc, d.dimension)
