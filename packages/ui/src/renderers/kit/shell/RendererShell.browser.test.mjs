@@ -10,7 +10,8 @@ import * as THREE from 'three';
 import { fitRoom, interactiveCameraFrameForBounds } from '../../../../dist/renderers/kit/camera/viewportCameraFit.js';
 import { DEFAULT_VIEW_DIRECTION, WORLD_UP } from '../../../../dist/renderers/kit/camera/viewportCameraKit.js';
 import { CAD_DEFAULT_VERTICAL_FOV_DEGREES } from '../../../../dist/renderers/kit/camera/cameraLens.js';
-import { VIEWPORT_CUBE_TOP_PX, VIEWPORT_CORNER_INSET_PX } from '../../../../dist/renderers/kit/shell/viewportLayout.js';
+import { AXIS_GIZMO_AREA } from '../../../../dist/renderers/kit/camera/AxisGizmo.js';
+import { viewCubePlacement } from '../../../../dist/renderers/kit/camera/ViewPlaneControl.js';
 
 // A software WebGL renderer (SwiftShader, llvmpipe: Linux CI) caps the pixel ratio at 1, idle and
 // moving (`useViewerRuntime.js`), so the hardware-only ratio checks read the policy that applies.
@@ -1255,7 +1256,7 @@ test('a renderer says more about its load than a download: finding the file, edi
   const origin = await serve(t);
   const { page, errors } = await newPage(t);
   await page.addInitScript(() => { window.Worker = undefined; });
-  await page.goto(`${origin}/?file=one.harness`);
+  await page.goto(`${origin}/?file=one.harness&navigation=cube`);
   const pane = page.getByTestId('one');
   const canvasElement = pane.locator('[aria-busy="false"] > div > canvas').first();
   const canvas = await canvasElement.boundingBox();
@@ -1308,29 +1309,27 @@ test('a renderer says more about its load than a download: finding the file, edi
   assert.equal(await overlay.count(), 0, 'a plain load covers nothing');
   assert.equal(await card.count(), 0, 'and raises nothing');
 
-  // THE AXIS BALLS ARE THE TOP-RIGHT CORNER'S (the default; the view cube is the other choice): their 100px box
-  // (square: one uniform scale; the balls alone, the yellow centre ball being Home: no disc, no rim buttons) where the cube's
-  // stood, its drawn balls 12px off the top and right edges, and the bottom
-  // row is Quick Edit's alone: the tool stack stops clear of it. They stand alone in their corner, the display column
-  // under them on the chrome's inset; Preview is the navbar's, at its right end; the strip is the tools alone, no rule.
-  // The bottom middle is the host's (a composer, on some).
+  // The Studio view cube fits the shared corner area. Preview stays in the navbar and the display
+  // column sits at mid-right, clear of the cube. The tool stack ends above the Quick Edit row.
   const frameBox = await canvasElement.boundingBox();
   const cubeBox = await pane.locator('[data-cad-view-cube]').boundingBox();
   const stackBox = await pane.locator('[data-cad-tool-groups]').boundingBox();
+  const cubePlace = viewCubePlacement(AXIS_GIZMO_AREA);
   const offTop = cubeBox.y - frameBox.y;
-  assert.deepEqual([cubeBox.width, cubeBox.height], [96, 96], 'Studio view cube is 96px square');
-  assert.ok(Math.abs(offTop - VIEWPORT_CUBE_TOP_PX) < 0.5, `the view cube's box stands 8px off the top: ${offTop}px`);
   const offRight = frameBox.x + frameBox.width - cubeBox.x - cubeBox.width;
-  assert.ok(Math.abs(offRight - VIEWPORT_CORNER_INSET_PX) < 0.5, `the view cube's box stands 2px off the right edge: ${offRight}px`);
+  assert.ok(Math.abs(cubeBox.width - cubePlace.size) < 0.5 && Math.abs(cubeBox.height - cubePlace.size) < 0.5,
+    `Studio view cube fits the shared corner area: ${JSON.stringify(cubeBox)}`);
+  assert.ok(Math.abs(offTop - cubePlace.top) < 0.5 && Math.abs(offRight - cubePlace.right) < 0.5,
+    `the view cube stands at its corner inset: ${offTop}px from the top, ${offRight}px from the right`);
   assert.equal(await pane.locator('[data-nav-gizmo="axes"]').count(), 0, 'no axis balls beside the cube');
   assert.ok(stackBox.y + stackBox.height <= frameBox.y + frameBox.height - 84 + 0.5, 'the tool stack stops clear of Quick Edit\'s row');
   assert.equal(await pane.locator('[data-cad-toolbar] [data-view-controls]').count(), 0, 'nothing of the view on the strip');
   assert.deepEqual(await pane.locator('[data-viewer-navbar] [data-navbar-view-controls] button').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label'))),
     ['Preview'], 'Preview alone, the navbar\'s');
-  assert.equal(await pane.locator('[data-view-corner] *').count(), 0, 'the corner holds the axis balls alone');
+  assert.equal(await pane.locator('[data-view-corner] *').count(), 0, 'the frame reserves its corner for the camera control');
   const columnBox = await pane.locator('[data-view-column]').boundingBox();
   assert.ok(Math.abs(frameBox.x + frameBox.width - columnBox.x - columnBox.width - 8) < 0.5 && columnBox.y > cubeBox.y + 60,
-    `the display column on the chrome's inset, under the axis balls: ${JSON.stringify({ frameBox, columnBox })}`);
+    `the display column on the chrome's inset, under the view cube: ${JSON.stringify({ frameBox, columnBox })}`);
   assert.equal(await pane.locator('[data-cad-toolbar] [data-strip-rule]').count(), 0, 'no rule on the strip');
 
   // FINDING: the wait before the file is even located covers the viewport, and says
