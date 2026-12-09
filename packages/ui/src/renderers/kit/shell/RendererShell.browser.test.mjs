@@ -1977,8 +1977,11 @@ test('the corner: the view cube draws in the axis balls\' box, the display colum
   const { axes, cube } = drawn;
   // The balls' box (about 60 x 66, 12px in from the top and the right), and the cube in it.
   assert.ok(Math.abs(axes.ink.top - 12) <= 1.5 && Math.abs(axes.ink.right - 12) <= 1.5, `the axis balls 12px in: ${JSON.stringify(axes)}`);
-  assert.ok(Math.abs(cube.ink.top - axes.ink.top) <= 2 && Math.abs(cube.ink.right - axes.ink.right) <= 2 && Math.abs(cube.ink.height - axes.ink.height) <= 3
-    && cube.ink.width <= axes.ink.width + 2, `the cube drawn in the balls' box: ${JSON.stringify({ axes: axes.ink, cube: cube.ink })}`);
+  // Edge pixels at the screenshot's ink threshold differ between SwiftShader and hardware WebGL.
+  // The shell test above and the viewport placement unit test check the exact layout.
+  const rasterTolerance = 4;
+  assert.ok(Math.abs(cube.ink.top - axes.ink.top) <= rasterTolerance && Math.abs(cube.ink.right - axes.ink.right) <= rasterTolerance
+    && Math.abs(cube.ink.height - axes.ink.height) <= rasterTolerance && cube.ink.width <= axes.ink.width + rasterTolerance, `the cube drawn in the balls' box: ${JSON.stringify({ axes: axes.ink, cube: cube.ink })}`);
   assert.deepEqual(cube.column, axes.column, 'the column is independent of the navigation style');
   assert.deepEqual(axes.column, { middle: 0, right: 8 }, 'centred on the viewport’s right edge');
   assert.deepEqual(axes.buttons.map(([, height]) => height), [28, 28]);
