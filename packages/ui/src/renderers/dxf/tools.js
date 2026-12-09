@@ -21,6 +21,6 @@ export const DXF_DECLINED_LIVE_COMMANDS = Object.freeze({
 });
 export const DXF_NO_CAMERA = "A DXF is a flat drawing shown head on: it has no camera to pose. "
   + "Zoom and pan it in the view, or call resetCamera to fit the whole drawing again.";
-export const DXF_NO_DISPLAY = "A DXF's one Display setting is its Background, light or dark, which is the person's, set in the "
-  + "view's Display card: the drawing is painted in the pens it declares on that Background, with no surfaces, lighting "
+export const DXF_NO_DISPLAY = "A DXF's one display setting is its Background, light or dark, which is the person's, set in the "
+  + "viewer's Settings: the drawing is painted in the pens it declares on that Background, with no surfaces, lighting "
   + "or render mode to configure.";

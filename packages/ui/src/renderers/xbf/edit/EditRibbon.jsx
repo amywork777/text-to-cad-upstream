@@ -9,6 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@cad/ui/primitives/dropdown-menu";
+import { Popover, PopoverAnchor, PopoverContent } from "@cad/ui/primitives/popover";
 import { Progress } from "@cad/ui/primitives/progress";
 import { ToolbarButton } from "@cad/ui/primitives/toolbar-button";
 import { TooltipHint } from "@cad/ui/primitives/tooltip";
@@ -368,8 +369,11 @@ export default function EditRibbon({ tools, edit, onCommand = id => edit.open(id
   const [effect, setEffect] = useState(null);
   const toolItem = tool => ({ id: tool.id, label: LABELS[tool.id] || tool.label, icon: tool.ribbonIcon ?? tool.icon, active: tool.active === true,
     disabled: tool.disabled, description: tool.description, menu: tool.menu,
-    onClick: tool.popover
-      ? event => setEffect({ id: tool.id, anchor: { current: event?.currentTarget instanceof Element ? event.currentTarget : ribbonRef.current } })
+    onClick: tool.row
+      ? event => {
+        tool.onOpen();
+        setEffect({ id: tool.id, anchor: { current: event?.currentTarget instanceof Element ? event.currentTarget : ribbonRef.current } });
+      }
       : () => tool.onSelect() });
   const effectTool = effect ? byId.get(effect.id) : null;
   // The tab row: Undo and Redo as small icons at its left, the tabs, and at its right where the part stands.
@@ -405,7 +409,13 @@ export default function EditRibbon({ tools, edit, onCommand = id => edit.open(id
       {busy ? <Progress value={busy.progress} className="absolute inset-x-0 bottom-0" aria-label={busy.text} /> : null}
     </div>
     {finding ? <CommandSearchBox items={finds()} sketching={sketching} onClose={() => setFinding(false)} /> : null}
-    {effectTool?.popover ? effectTool.popover({ anchor: effect.anchor, open: true, onOpenChange: open => { if (!open) setEffect(null); } }) : null}
+    {effectTool?.row ? <Popover open onOpenChange={open => { if (!open) setEffect(null); }}>
+      <PopoverAnchor virtualRef={effect.anchor} />
+      <PopoverContent container={ribbonRef.current} side="bottom" align="start" aria-label={effectTool.label}
+        data-escape-owner="" className="pointer-events-auto flex w-max border-0 bg-transparent p-0 shadow-none">
+        {effectTool.row}
+      </PopoverContent>
+    </Popover> : null}
   </>;
   const statusLine = (text, failed = false) => !text ? null : <span className={cn("flex min-w-0 items-center gap-1",
     busy ? "text-foreground" : failed ? "text-destructive" : "text-muted-foreground")}>

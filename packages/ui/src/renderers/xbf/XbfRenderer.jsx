@@ -862,7 +862,7 @@ function XbfSurface({ view, data }) {
   // The strip wears the kit's plain glyphs in both layouts; the CAD workspace's ribbon and menus its
   // own icons (`edit/cadToolIcons.jsx`, `EFFECT_ICONS`), each tool's `ribbonIcon`.
   const cadIcons = cad.editing;
-  const effects = useModelTools({ view: viewSettings, features, store, mesh: bounds ? { bounds } : null, disabled: shell.idle, shell,
+  const effects = useModelTools({ view: viewSettings, features, store, mesh: bounds ? { bounds } : null, disabled: shell.idle,
     icons: cadIcons ? EFFECT_ICONS : null });
   const selectModeMenu = useMemo(() => <SelectMenu value={selectFilter} assembly={assembly} posable={posable} disabled={shell.idle} toolIcon={cadIcons ? cadSelectToolIcon : null}
     onChange={value => { setSelectFilter(value); shellRef.current?.selectTool(XBF_TOOL.SELECT); }}
@@ -884,7 +884,8 @@ function XbfSurface({ view, data }) {
     shell.tools.own({ id: XBF_TOOL.MEASURE, label: t("tool.measure"), shortcut: TOOL_SHORTCUTS.measure, menu: measureFilterMenu,
       icon: <MeasureIcon mode={measureMode} className="size-3.5" aria-hidden="true" />, ribbonIcon: cadIcons ? <CadMeasureIcon mode={measureMode} className="size-3.5" /> : null,
       onSelect: () => { if (shell.toolMode !== XBF_TOOL.MEASURE) shell.selectTool(XBF_TOOL.MEASURE); } }),
-    ...effects.tools
+    // Clip and Explode: the shell stands them in the display column, under Style and Projection.
+    ...effects
   ];
   // Under Select a press on a measurement picks it before any part under it, while Select picks measurements.
   const runtimeOf = () => viewportRef.current?.runtimeRef.current;
@@ -999,7 +1000,7 @@ function XbfSurface({ view, data }) {
   ] : null;
   const barBounds = () => scene?.selectionBounds(leavesOf(selectedNodeIds)) || null;
 
-  return <RendererShell shell={shell} tools={strip} subToolbar={effects.subToolbar ?? (measuring ? <MeasurementsBar measure={measure} /> : visibilityRow)} sidebar={sidebar} previewView={previewView}
+  return <RendererShell shell={shell} tools={strip} subToolbar={measuring ? <MeasurementsBar measure={measure} /> : visibilityRow} sidebar={sidebar} previewView={previewView}
     fileSections={fileSections} jointsHoldMotion={Boolean(fileSections) && sections.includes("position")}
     inspect={inspect} promptNotes={parameters.notes} notice={cad.notice} {...cad.frame} leftDock={cadLeftDock(cad.frame.leftDock, pmiSection)} alertStartsDismissed={alertStartsPutAway(loadAlert)}
     // Ink on the model opens Quick Edit in the workspace as in the AI layout: what Draw draws is for it.

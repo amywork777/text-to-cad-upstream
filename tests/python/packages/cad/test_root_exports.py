@@ -21,7 +21,7 @@ HEAVY = ("OCP", "build123d")
 ENGINE = ("model", "xbf", "step", "glb", "stl", "threemf", "dxf", "memo", "paint",
           "read_step", "read_xbf", "read_mesh")
 # The root: the version, the deprecation's class, and the document types (``model`` the one with no file).
-TYPES = ("model", "xbf", "step", "stl", "glb", "threemf", "dxf", "urdf", "srdf", "kicad_pcb", "kicad_sch")
+TYPES = ("model", "xbf", "step", "stl", "glb", "threemf", "dxf", "urdf", "srdf", "kicad_pcb", "kicad_sch", "gsl")
 ROOT = ("__version__", "CadDeprecationWarning", *TYPES)
 # PMI's names, after the AP242 entities they write, and those that write none (limits, the general
 # profile and tolerance, notes, views and placements) plainly. ``limits`` is also a joint's drive limits.

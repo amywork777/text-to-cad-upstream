@@ -38,8 +38,6 @@ export function PerspectiveProjectionIcon({ className, strokeWidth = 1.45 }) {
   );
 }
 
-// Display's Navigation, at the same 1.45 stroke as the projections: the axis balls (three stems out of a centre, a ball
-// at each end, in the faint shell they sit in) and the view cube (the cube, a face of it marked, as one is picked).
 export function AxisBallsIcon({ className, strokeWidth = 1.45 }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">

@@ -33,14 +33,15 @@ export interface ViewReporter {
  * the view has a home — never by where the view is.
  *
  * Codex's file handler (`surface: file`, `alone`) shows its file alone, under the same navbar: the host's own file
- * tree is its navigation, so it has no home, no explorer and no Back or Forward, and no Open in › Browser; its navbar
- * holds the file's name, its ⋯, the panels' toggles and Full size where the host offers it.
+ * tree is its navigation, so it has no home and no Back or Forward, and no Open in › Browser; its navbar
+ * holds the logo (which opens Settings there), the panel's toggle, the file's name, its ⋯ and Full size where the host
+ * offers it.
  */
 export default function ModelView({ launch, sequence, alone = false, bridge, client, tunnel, tabStore, live, links, colorScheme, theme, locale, language, platform, reporter, sync, chat, appSettings, fullSize, update, alert, whatsNew, openInBrowser, engineOrigin }: {
   launch: Launch; sequence: number; bridge: Bridge; tabStore: TabStore; live: LiveRegistry; links: ViewerLinks;
   /**
    * The view shows the one file its host opened, and nothing else (Codex's file handler): no home,
-   * no explorer, no history, and no link to another file. The view's, from the launch that opened
+   * no history, and no link to another file. The view's, from the launch that opened
    * it; nothing shown later changes it.
    */
   alone?: boolean;
@@ -49,16 +50,16 @@ export default function ModelView({ launch, sequence, alone = false, bridge, cli
   /** Its fetch, for the files a Quick Edit makes. */
   tunnel: typeof fetch;
   colorScheme: 'light' | 'dark'; platform: string; reporter: ViewReporter;
-  /** The person's theme, the app menu's Theme rows. */
+  /** The person's theme, Settings' Theme. */
   theme?: ColorSchemeSetting;
-  /** The language the view reads in, and the person's choice of it: the app menu's Language row. */
+  /** The language the view reads in, and the person's choice of it: Settings' Language. */
   locale?: string;
   language?: LanguageSetting;
   /** The view's one call each second: it carries what this view's client would otherwise poll for. */
   sync: ViewSync;
   /** What the chat takes from a Quick Edit: context for the next message, a message now, or neither (Copy Prompt alone). */
   chat: ChatReach;
-  /** This app's on/off settings, in the app menu: analytics. */
+  /** This app's on/off settings, in Settings' Privacy: analytics. */
   appSettings?: readonly AppSetting[];
   /** What's new, where the view has the page to say it over (a tab): `CadViewerProps.whatsNew`. */
   whatsNew?: { entry: string | null; onDismiss(): void };
