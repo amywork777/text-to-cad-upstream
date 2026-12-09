@@ -403,7 +403,8 @@ class Held:
         scene.grid(False)
         display = dict(still.display)
         if viewed is not None and viewed["at"]["section"]:
-            display["clip"] = {"enabled": True, **viewed["at"]["section"]}  # its section, the Clip's settings
+            # A named PMI view keeps the part colours at its section.
+            display["clip"] = {"enabled": True, "partColors": True, **viewed["at"]["section"]}
         if not still.preview:
             self.last = (display, still.size)
         scene.explode(exploded_amount(display))

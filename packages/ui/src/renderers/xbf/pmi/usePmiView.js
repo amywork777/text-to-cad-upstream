@@ -38,7 +38,7 @@ export function usePmiViewApplied({ applied, viewer, store, fit }) {
     before.current ??= { camera: handle?.getPerspective?.() || null, clip: settings.getSnapshot().display.clip };
     const camera = frame(view);
     if (camera) handle?.setPerspective?.(camera);
-    if (view.section) settings.patch({ clip: { enabled: true, ...view.section } });
+    if (view.section) settings.patch({ clip: { enabled: true, partColors: before.current.clip?.partColors ?? true, ...view.section } });
     else restoreClip(settings, before.current.clip);
   }, [signature]);
   // Gone with a view applied (the file closed): its cut is not left as the person's Clip.
