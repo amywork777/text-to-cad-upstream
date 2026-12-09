@@ -75,7 +75,7 @@ it('writes each setting through its own control, at once, the dialog staying ope
   await user.click(settings(menu, { report: (counts: unknown) => reports.push(counts as { control: string; count: number }[]) }));
   // Appearance: Theme and Background as System, Light and Dark glyphs, each named; Navigation in words; Show grid a switch.
   const segments = (id: string) => within(row(id)).getAllByRole('button').map(button => [button.getAttribute('aria-label') ?? button.textContent, button.getAttribute('aria-pressed')]);
-  expect([segments('theme'), segments('navigation')]).toEqual([[['System', 'true'], ['Light', 'false'], ['Dark', 'false']], [['Axis balls', 'true'], ['View cube', 'false']]]);
+  expect([segments('theme'), segments('navigation')]).toEqual([[['System', 'true'], ['Light', 'false'], ['Dark', 'false']], [['View cube', 'false'], ['Axis balls', 'true']]]);
   expect(within(row('theme')).getByRole('group').getAttribute('aria-label')).toBe('Theme');
   await user.click(within(row('theme')).getByRole('button', { name: 'Dark' }));
   await user.click(within(row('background')).getByRole('button', { name: 'Light' }));

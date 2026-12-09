@@ -81,13 +81,10 @@ export default function ModelView({ launch, sequence, alone = false, bridge, cli
   engineOrigin?: string;
 }) {
   // Codex's file handler shows its file alone: the host's own file tree is its navigation, so it
-  // has neither the home nor the explorer (a source that cannot list or search offers none).
+  // has no home, and Studio opens related files in its own tabs.
   const { ownNavigation, openElsewhere } = useStudioFiles(bridge); // Studio (studio-base): its own file tabs
   const homed = !alone && !ownNavigation;
-  const source = useMemo(() => {
-    const { list, search, ...alone } = createCadFileSource(client);
-    return homed ? { ...alone, list, search } : alone;
-  }, [client, homed]);
+  const source = useMemo(() => createCadFileSource(client), [client]);
   // The view's own history, as a browser keeps a tab's: what it showed — files, by absolute path,
   // and the home ('') — the agent's shows and the person's own moves alike. Back and Forward walk
   // them; a move after a Back drops what was ahead, and showing what is already on screen adds

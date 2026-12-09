@@ -104,6 +104,7 @@ export function useFlatPanelState({ frameRef, kind, toolStack, onToolStackChange
   useEffect(() => { if (legacyTab && panelRef.current.tab === undefined) change({ tab: legacyTab }); }, [legacyTab, change]);
   const tab = panel.tab;
   const changeTab = useCallback(id => change({ tab: id }), [change]);
+  const showTab = useCallback(id => change({ tab: id, open: true }), [change]);
   // The width is one number: the default, or what the person dragged it to, never the view's or the tabs', between
   // fixed bounds the same at any window width (200px to `MAX_PANEL_WIDTH`, `sidebars.js`); a width stored outside
   // them reads as the bound.
@@ -112,7 +113,7 @@ export function useFlatPanelState({ frameRef, kind, toolStack, onToolStackChange
   const changeWidth = useCallback(next => change({ width: next }), [change]);
   const [focusSearch, setFocusSearch] = useState(0);
   const askSearch = useCallback(() => setFocusSearch(count => count + 1), []);
-  return { frameWidth, record: panel, change, tab, changeTab, width, maxWidth, changeWidth, focusSearch, askSearch };
+  return { frameWidth, record: panel, change, tab, changeTab, showTab, width, maxWidth, changeWidth, focusSearch, askSearch };
 }
 
 // The panel's lines, surface, head row, scroller and grip are `PanelSurface.jsx`'s.
@@ -481,7 +482,7 @@ export default function FlatPanel({ mode, open, onClose, label, searchLabel, tab
       </span>
     </>;
   };
-  const TAB_CLASS = "flex h-control shrink-0 items-center whitespace-nowrap rounded-md px-1.5 text-ui transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45";
+  const TAB_CLASS = "flex h-control shrink-0 items-center whitespace-nowrap rounded-md border-b-2 border-transparent px-1.5 text-ui transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45";
   const ICON_BUTTON_CLASS = "grid size-control shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45 aria-expanded:bg-accent aria-expanded:text-foreground [&_svg]:size-3.5";
   const tabButton = entry => {
     const on = entry.id === active;
@@ -497,7 +498,7 @@ export default function FlatPanel({ mode, open, onClose, label, searchLabel, tab
         // The strip has already scrolled it clear of its fades (`TabStrip`): the focus moves nothing.
         requestAnimationFrame(() => head.current?.querySelector(`[data-flat-panel-tab="${CSS.escape(next.id)}"]`)?.focus({ preventScroll: true }));
       }}
-      className={cn(TAB_CLASS, on ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground")}>
+      className={cn(TAB_CLASS, on ? "rounded-b-none border-info text-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground")}>
       {tabName(entry, on)}
     </button>;
   };

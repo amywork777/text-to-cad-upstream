@@ -25,8 +25,10 @@ it('the corner\'s control is drawn in the editor, Studio’s view cube unless ax
   expect(extras()).toEqual([0, 0]);
   rerender(viewport(false, false, 'axes'));
   expect(shown()).toEqual([1, 0]);
-  rerender(viewport(true, false, 'something else'));
+  rerender(viewport(false, false, 'something else'));
   expect(shown()).toEqual([0, 1]);
+  rerender(viewport(true));
+  expect(shown()).toEqual([0, 0]);
   expect(extras()).toEqual([0, 0]);
   rerender(viewport(false, true));
   expect(shown()).toEqual([0, 0]);

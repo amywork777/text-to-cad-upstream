@@ -163,6 +163,7 @@ packages/ui/src/export/formats.ts
 packages/ui/src/file-viewer/FileViewer.test.tsx
 packages/ui/src/file-viewer/FileViewer.tsx
 packages/ui/src/file-viewer/navbarSlots.js
+packages/ui/src/file-viewer/navigation/SettingsDialog.test.tsx
 packages/ui/src/file-viewer/navigation/ViewerNavbar.jsx
 packages/ui/src/file-viewer/types.ts
 packages/ui/src/host/types.ts

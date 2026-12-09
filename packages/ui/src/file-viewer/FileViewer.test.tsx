@@ -147,8 +147,8 @@ it('draws the navbar over every file, named by its name, and over the home with 
     navbarActions: <button type="button" aria-label="Full size" />,
     presentation: { home: <p>home</p> } } as any);
   await screen.findByText('home');
-  expect([labels(), document.querySelector('[data-file-name]'), document.querySelector('[data-view-controls]')])
-    .toEqual([['Menu', 'Back', 'Forward', 'Full size'], null, null]);
+  expect([labels(), document.querySelector('[data-file-name]'), document.querySelector('[data-navbar-view]')])
+    .toEqual([['Home', 'Back', 'Forward', 'Donate', 'Discord', 'Settings', 'Full size'], null, null]);
   expect((screen.getByRole('button', { name: 'Forward' }) as HTMLButtonElement).disabled).toBe(true);
   await userEvent.setup().click(screen.getByRole('button', { name: 'Back' }));
   expect(back).toHaveBeenCalledOnce();
@@ -285,7 +285,7 @@ it('draws no navbar where the host asks for the view alone (`chrome: "bare"`): o
   // The default is the page's chrome: the same props draw the navbar.
   open({ ...everything, chrome: undefined });
   await screen.findByText('shown');
-  expect(labels()).toEqual(['Menu', 'Back', 'Forward', 'Full size']);
+  expect(labels()).toEqual(['Home', 'Back', 'Forward', 'Donate', 'Discord', 'Settings', 'Full size']);
   cleanup();
   // The view hears which (`useNavbarShown`), so with none it ends its strip with what the navbar would hold (Studio).
   const told: unknown[] = [];

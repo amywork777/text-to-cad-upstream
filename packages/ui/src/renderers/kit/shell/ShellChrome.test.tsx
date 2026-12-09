@@ -39,6 +39,7 @@ import { TOOL_PANEL_WIDTH } from '../../../../dist/renderers/kit/tools/toolStack
 import { FLOATING_CHROME_SURFACE_CLASS } from '../../../../dist/lib/floatingSurface.js';
 import { ControlUsageProvider } from '../../../../dist/usage/controls.js';
 import { PanelTogglesContext } from '../../../../dist/file-viewer/panelToggles.js';
+import { NavbarShownContext, NavbarViewSlotContext } from '../../../../dist/file-viewer/navbarSlots.js';
 import { FilePanelContext } from '../../../../dist/file-viewer/filePanel.js';
 import { PANEL_PEEK_DELAY_MS, PANEL_PEEK_EXIT_FALLBACK_MS } from '../../../../dist/renderers/kit/shell/usePanelPeek.js';
 
@@ -46,10 +47,12 @@ import { PANEL_PEEK_DELAY_MS, PANEL_PEEK_EXIT_FALLBACK_MS } from '../../../../di
 // and the view slot the view's Preview stands in (`file-viewer/navbarSlots.js`).
 function NavbarToggles({ children }: { children: React.ReactNode }) {
   const [toggles, setToggles] = React.useState<any>(null);
+  const [slot, setSlot] = React.useState<HTMLDivElement | null>(null);
   return <PanelTogglesContext.Provider value={setToggles}>
     {toggles?.left ? <button type="button" aria-label={toggles.left.label} aria-expanded={toggles.left.open}
       data-navbar-panel="left" onClick={toggles.left.toggle} {...(toggles.left.hover ?? null)} /> : null}
-    {children}
+    <div ref={setSlot} data-navbar-view="" />
+    <NavbarShownContext.Provider value={true}><NavbarViewSlotContext.Provider value={slot}>{children}</NavbarViewSlotContext.Provider></NavbarShownContext.Provider>
   </PanelTogglesContext.Provider>;
 }
 import { PANEL_PEEK_IN_RIGHT_CLASS, PANEL_PEEK_OUT_RIGHT_CLASS } from '../../../../dist/file-viewer/panelPeek.js';
@@ -512,7 +515,7 @@ it("a 3D view's display column: Style (its menu to the left, the check at the ri
   await screen.findByRole('button', { name: 'Preview' });
   expect([right(), viewportProps.current.viewCube, viewportProps.current.navigationGizmo, document.querySelector('[data-zoom-pill]'),
     columnButtons(), column()!.style.right])
-    .toEqual([['Preview'], false, 'axes', null, ['Style', 'Orthographic'], '8px']);
+    .toEqual([['Preview'], false, 'cube', null, ['Style', 'Orthographic'], '8px']);
   cleanup();
   // The person's Navigation and Show grid, where the host keeps them, are Settings' alone: never the column's.
   const chose = (gizmo: string) => <FileViewer file="/models/one.harness" host={{ ...host, navigationGizmo: { value: gizmo, onChange: vi.fn() }, showGrid: { value: true, onChange: vi.fn() } } as any}
