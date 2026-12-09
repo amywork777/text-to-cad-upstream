@@ -676,9 +676,8 @@ async function modeCameraGate() {
 }
 
 // --- navigation: the axis balls, and the person's choice of the view cube ------
-// A new person's 3D view has the axis balls in its top-right corner. A ball looks down its axis, the same ball again
-// from the other side, and the yellow centre ball, Home, brings back the opening view; Settings'
-// Navigation puts the view cube there instead, kept in the person's settings for every view after it.
+// A new Studio view starts with the view cube. Settings can switch it to axis balls, whose buttons turn
+// the camera. Choosing the cube again and turning the grid off should carry over to the next view.
 async function navigationGate() {
   const base = args.url.replace(/\/$/, "");
   const unit = values => { const length = Math.hypot(...values) || 1; return values.map(value => value / length); };
@@ -703,10 +702,15 @@ async function navigationGate() {
     const canvas = await openFile(page, "smoke.step");
     await settledCameraFrame(page, { projection: "orthographic", stage: "navigation, opened" });
     await page.locator("[data-view-cube]").waitFor();
-    await page.locator("[data-viewer-navbar] button[data-display-settings]").click();
-    await page.locator('[data-settings-select="navigation"]').click();
-    await page.locator('[role="menu"]').getByText("Axis balls", { exact: true }).click();
-    await page.locator("[data-viewer-navbar] button[data-display-settings]").click();
+    const openSettings = () => page.locator("[data-viewer-navbar] [data-navbar-settings]").click();
+    const dialog = page.locator("[data-settings-dialog]");
+    const closeSettings = async () => {
+      await dialog.getByRole("button", { name: "Close settings", exact: true }).click();
+      await dialog.waitFor({ state: "detached" });
+    };
+    await openSettings();
+    await dialog.locator('[data-setting="navigation"]').getByRole("button", { name: "Axis balls", exact: true }).click();
+    await closeSettings();
     const balls = page.getByRole("group", { name: "Axis balls", exact: true });
     await balls.waitFor({ timeout: 30_000 });
     const [box, view] = [await balls.boundingBox(), await canvas.boundingBox()];
@@ -734,12 +738,10 @@ async function navigationGate() {
     await lookingFrom(opening, "Home");
 
     if (!await page.evaluate(() => window.__cadStage()?.gridVisible)) failures.push("navigation: the grid is missing on a new view");
-    await page.locator("[data-viewer-navbar] [data-navbar-settings]").click();
-    const dialog = page.locator("[data-settings-dialog]");
+    await openSettings();
     await dialog.locator('[data-setting="grid"]').getByRole("switch", { name: "Show grid", exact: true }).click();
     await dialog.locator('[data-setting="navigation"]').getByRole("button", { name: "View cube", exact: true }).click();
-    await dialog.getByRole("button", { name: "Close settings", exact: true }).click();
-    await dialog.waitFor({ state: "detached" });
+    await closeSettings();
     await page.locator("[data-view-cube]").waitFor({ timeout: 10_000 }).catch(() => failures.push("navigation: choosing the view cube drew none"));
     if (await page.locator("[data-nav-gizmo]").count()) failures.push("navigation: the axis balls stayed beside the cube");
     const chosen = await page.waitForFunction(async (url) => { const kept = await (await fetch(url)).json(); return kept.navigation?.gizmo === "cube" && kept.grid?.show === false; },

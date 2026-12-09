@@ -576,6 +576,7 @@ class ChangesRunWhatCanBreak(unittest.TestCase):
             # The fea and cam skills' own suites need the kernel.
             "skills/fea/SKILL.md": jobs_on("skills"),
             "skills/cam/SKILL.md": jobs_on("skills"),
+            "skills/implicits/SKILL.md": jobs_on("skills"),
             "scripts/test/test-cam.sh": jobs_on("cam"),
         }
         for path, expected in cases.items():
