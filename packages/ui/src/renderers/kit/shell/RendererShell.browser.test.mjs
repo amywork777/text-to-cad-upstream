@@ -1442,8 +1442,13 @@ test('a renderer says more about its load than a download: finding the file, edi
   assert.ok(picked.height >= rest.height + 20 && Math.abs(picked.y + picked.height - rest.y - rest.height) <= 0.5
     && ['x', 'y', 'width', 'height'].every(key => Math.abs(pickedNote[key] - restNote[key]) <= 0.5),
     `the attachments' row above, the bar's bottom and the note's box unmoved: ${JSON.stringify({ rest, picked, restNote, pickedNote })}`);
-  const stackTop = await pane.locator('[data-cad-tool-groups]').boundingBox();
-  assert.ok(stackTop.y + stackTop.height <= picked.y + 0.5, 'the tool stack stops clear of the two-row bar');
+  // The frame's ResizeObserver reserves space for the second row after it is mounted.
+  await page.waitForFunction(() => {
+    const pane = document.querySelector('[data-testid="one"]');
+    const stack = pane?.querySelector('[data-cad-tool-groups]');
+    const bar = pane?.querySelector('[data-quick-edit-box]');
+    return stack && bar && stack.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top + 0.5;
+  });
   const note = quickEdit.getByRole('textbox', { name: 'Describe your changes', exact: true });
   await note.click();
   await page.keyboard.type('One line.');
