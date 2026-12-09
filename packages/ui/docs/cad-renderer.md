@@ -1608,20 +1608,15 @@ snapshot job, and a picture of each ([annotations](annotation.md#lifetime-and-ca
 
 ### File navbar
 
-The file navbar is [FileViewer's](file-viewer.md#the-navbar-and-the-explorer): the panel's toggle, where the
-file has a panel, then the logo,
-which opens the app menu (Back to home, the person's settings, feedback, the links, the
-version), Back and Forward where the host keeps the view's history, the file's name (which
-opens the explorer) and its ⋯ menu at the left (the web viewer's Export is a submenu of the
-⋯); at the right only what a host or a file adds: the renderer's actions, then the view's own controls, Display
-and Preview, which the view portals into the navbar's view slot, then, outermost, the host's actions
-(the CAD app's Full size). Studio hosts may omit the navbar with `chrome: "bare"`; Preview draws its own bar, and compact views also omit the navbar. The CAD renderers publish one navbar action, for as long as an alert card's alert
-stands: the card's own icon, which puts a card the model survives away and brings it back (see
-[Inspect, Render and live revisions](#inspect-render-and-live-revisions)). What a person
-tells the agent is Quick Edit's. With no navbar, the view's own controls (Display, its card,
-and Preview) end the renderer's tool strip. The renderer's update
-status is in the viewport, under the strip, never in the navbar. So a view drawn as a
-picture (`compact`, as the home draws its thumbnails) needs no navbar at all.
+[FileViewer's navbar](file-viewer.md#the-navbar) shows Home, the panel toggle, Back and
+Forward where the host keeps history, and the filename and file actions. It also holds
+Settings, Preview where the renderer offers it, and host actions such as Full size.
+The renderer can add an alert button there while a dismissed alert can be reopened.
+
+Studio can set `chrome: "bare"` to show a file in its own tab without the navbar. In
+that layout the renderer's Preview button and the 3D view's Display card use the tool
+strip. Preview has its own bar. Compact views omit the navbar. The renderer reports
+updates below the strip.
 
 The host's `captureRequest` command captures the view (with its annotations, when there
 are some): to a composer destination it goes through the prompt-context port
