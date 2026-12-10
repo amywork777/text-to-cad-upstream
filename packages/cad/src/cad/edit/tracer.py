@@ -1572,22 +1572,22 @@ SKETCH_MADE = ("extrude", "revolve", "sweep", "loft")
 
 
 def _profile_of(step):
-    """What a step makes its solid from: an extrude's, revolve's or sweep's profile, a loft's
-    first; None for any other step."""
+    """Every profile a solid-making step consumes."""
     if step["op"] not in SKETCH_MADE or not step["args"]:
-        return None
+        return ()
     first = step["args"][0][1]
-    if isinstance(first, (list, tuple)):
-        first = first[0] if first else None
-    return first
+    return tuple(first) if isinstance(first, (list, tuple)) else (first,)
+
+
+def _profile_sketches(step):
+    profiles = (step.get("result"),) if step["op"] == "rib" else _profile_of(step)
+    return [drawn for profile in profiles
+            if (drawn := getattr(profile, "_cadgen_sketch", None)) is not None]
 
 
 def _profile_sketch(step):
-    """The constrained sketch (`cad.sketch`) a step makes its solid from: its profile's, or a
-    rib's own. None for one made from no such sketch."""
-    if step["op"] == "rib":
-        return getattr(step.get("result"), "_cadgen_sketch", None)
-    return getattr(_profile_of(step), "_cadgen_sketch", None)
+    """The representative sketch used in the feature's summary."""
+    return next(iter(_profile_sketches(step)), None)
 
 
 def _sketch_of(steps):
@@ -1598,7 +1598,7 @@ def _sketch_of(steps):
         drawn = _profile_sketch(step)
         if drawn is not None:
             # A face made from a constrained sketch (`cad.sketch`): that sketch, by its name.
-            profile = _profile_of(step)
+            profile = next(iter(_profile_of(step)), None)
             plane = drawn.plane if isinstance(drawn.plane, str) else _plane_of(profile) if profile is not None else "Plane"
             where = {"file": _relative(drawn.source[0]), "line": drawn.source[1]} if drawn.source else {}
             return {"op": "Sketch", "label": "Sketch", "name": drawn.name, "step": None,
@@ -1653,8 +1653,7 @@ def _sketches(steps, rows):
     row_of = {index: row["key"] for row in rows for index in row["steps"]}
     consumed = {}
     for step in steps:
-        drawn = _profile_sketch(step)
-        if drawn is not None:
+        for drawn in _profile_sketches(step):
             consumed.setdefault(id(drawn), row_of.get(step["index"]))
     found = []
     for (path, line), entry in SKETCHES.items():
