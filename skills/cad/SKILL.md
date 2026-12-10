@@ -36,6 +36,12 @@ Files are exports, written when asked.
 
 Whether a part holds under load is the fea skill's; a robot description, the robot-simulation skill's.
 
+Make a lattice, gyroid infill, surface texture or organic, blended shape as an implicit model (a `.gsl`, the
+implicits skill's), and keep precise mechanical features, mating faces, toleranced dimensions, drawings and
+assemblies in build123d. One design may mix them, the exact part in build123d and its lattice or organic region a
+`.gsl` of its own, but an implicit is a mesh (no STEP, no drawing, no place in an assembly) with no Windows build,
+so a large assembly, and anything on Windows, stays build123d.
+
 ## Setup
 
 Written for `cad==0.11.24`. Before first use in a chat, run `cad --version`. If it fails, or `cad` is missing or older
