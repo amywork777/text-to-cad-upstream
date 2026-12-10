@@ -16,7 +16,8 @@ mesh is all it exports: no exact faces, no STEP.
 Use an implicit model when the person asks for one, is changing one they already have, or wants a
 lattice, gyroid infill, surface texture or organic, blended shape that a mesh serves. Precise mechanical
 features, mating faces, toleranced dimensions, drawings and assemblies are the cad skill's build123d work;
-one design may mix the two, its exact part in build123d and its lattice or organic region a `.gsl`.
+a part may mix the two: its lattice or organic region exported as a STEP solid and fused with its exact part
+(the cad skill says how).
 
 ## Start with the task
 
@@ -113,11 +114,14 @@ itself, with no mesh; `cad run gsl eval --help` lists every op and its fields. `
 
 ## Export a mesh
 
-Only when the person wants a file, a `.3mf`, `.stl` or `.glb`:
+Only when the person wants a file, a `.3mf`, `.stl` or `.glb`, or a `.step` to fuse with exact features:
 
 ```bash
 cad gsl export knob.gsl knob.3mf
 ```
+
+A `.step` is one solid of planar faces held within 0.2 mm of the field and read back before it is written: tens of
+megabytes and a minute or two for a lattice.
 
 Whether the mesh will print is the cad skill's check on that file.
 

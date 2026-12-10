@@ -736,7 +736,7 @@
         },
         {
           "name": "export",
-          "summary": "write its mesh as a GLB, an STL or a 3MF, with values for its names: the mesh validate checks, written only once it has passed, and kept, so the same model and values are meshed once",
+          "summary": "write its mesh as a GLB, an STL or a 3MF, with values for its names: the mesh validate checks, written only once it has passed, and kept, so the same model and values are meshed once; or as a STEP solid held to the field",
           "integration": "omega",
           "engine": false
         },
@@ -973,10 +973,12 @@
       "operations": [],
       "files": [],
       "modules": [
-        "omega_core"
+        "omega_core",
+        "fast_simplification"
       ],
       "distributions": [
-        "omega-core"
+        "omega-core",
+        "fast-simplification"
       ],
       "commands": [
         "gsl"
