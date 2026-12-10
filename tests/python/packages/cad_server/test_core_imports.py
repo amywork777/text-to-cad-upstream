@@ -166,8 +166,9 @@ EXTRA_MODULES = {"build123d": {"build123d", "OCP", "bd_materials", "threejs_mate
 MARKED = {"macOS arm64": "(sys_platform == 'darwin' and platform_machine == 'arm64')",
           "Linux x86-64": "(sys_platform == 'linux' and platform_machine == 'x86_64')",
           "Windows x86-64": " or sys_platform == 'win32')", "Windows arm64": " or sys_platform == 'win32')"}
-# The library's required dependencies, as modules, which any of its code may import.
-REQUIRED = {"numpy"}
+# The library's required dependencies, as modules, which any of its code may import: numpy and Pillow
+# (packages/cad/pyproject.toml's `dependencies`; the orcaslicer integration's thumbnails encode with Pillow).
+REQUIRED = {"numpy", "PIL"}
 # A module that runs inside the integration's program, never in cad's Python: what it imports is the program's.
 INSIDE_THE_PROGRAM = {"cad.freecad._job": {"FreeCAD", "Part", "Path"}}
 # The library's packages that are neither an integration nor a document type: the engine and the internals.
