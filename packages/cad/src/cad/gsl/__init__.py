@@ -79,8 +79,8 @@ def validate(path: Path, *, mesh: Path | None = None, define: tuple[str, ...] = 
     return made(path, None, define=define, depth=depth, strict=strict, verbose=verbose)
 
 
-def export(path: Path, out: Path, *, define: tuple[str, ...] = (), depth: int | None = None, strict: bool = False,
-           verbose: bool = False) -> CheckResult:
+def export(path: Path, out: Path, *, define: tuple[str, ...] = (), depth: int | None = None,
+           tolerance: float | None = None, strict: bool = False, verbose: bool = False) -> CheckResult:
     """Write one GSL model's mesh to OUT (.glb, .stl, .3mf or .step), with values for its names, once it has passed.
 
     The mesh is ``validate``'s: meshed by omega's ``gsl`` and judged against the field exactly as it judges one,
@@ -98,6 +98,7 @@ def export(path: Path, out: Path, *, define: tuple[str, ...] = (), depth: int | 
     out: the file to write: its suffix names the format (.glb, .stl, .3mf or .step).
     define: a value for one of the model's top-level names, as name=number (r=6.5); repeat it for several.
     depth: the mesher's octree depth (gsl's own is 9); one more halves the cell and takes about four times as long.
+    tolerance: for a .step, the mm its surface may depart from the model's either way (0.2 without it).
     strict: treat warnings as blocking.
     verbose: narrate the target on stderr.
     """
@@ -108,10 +109,13 @@ def export(path: Path, out: Path, *, define: tuple[str, ...] = (), depth: int | 
     if out.suffix.lower() not in EXPORTS:
         return failed(resolved_target(path, label="omega"),
                       f"out is a {', '.join(EXPORTS)} file, not {out.name}: its suffix names what is written")
+    if tolerance is not None and out.suffix.lower() != ".step":
+        return failed(resolved_target(path, label="omega"), "tolerance is for a .step: a mesh is written as meshed")
     if out.suffix.lower() == ".step":
-        from cad.omega._step import step
+        from cad.omega._step import DEFAULT_TOLERANCE, step
 
-        return _written_step(step(path, out, define=define, depth=depth, strict=strict, verbose=verbose), out)
+        return _written_step(step(path, out, define=define, depth=depth, strict=strict, verbose=verbose,
+                                  tolerance=DEFAULT_TOLERANCE if tolerance is None else tolerance), out)
     if out.suffix.lower() == ".glb":
         return made(path, out, define=define, depth=depth, strict=strict, verbose=verbose)
     return converted(made(path, None, define=define, depth=depth, strict=strict, verbose=verbose), out)

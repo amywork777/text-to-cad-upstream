@@ -590,8 +590,8 @@
      "name": "export",
      "kind": "function",
      "operation": true,
-     "summary": "write its mesh as a GLB, an STL or a 3MF, with values for its names: the mesh validate checks, written only once it has passed, and kept, so the same model and values are meshed once",
-     "signature": "(path: Path, out: Path, *, define: tuple[str, ...] = (), depth: int | None = None, strict: bool = False, verbose: bool = False) -> CheckResult",
+     "summary": "write its mesh as a GLB, an STL or a 3MF, with values for its names: the mesh validate checks, written only once it has passed, and kept, so the same model and values are meshed once; or as a STEP solid held to the field",
+     "signature": "(path: Path, out: Path, *, define: tuple[str, ...] = (), depth: int | None = None, tolerance: float | None = None, strict: bool = False, verbose: bool = False) -> CheckResult",
      "doc": 54
     },
     {
@@ -609,6 +609,12 @@
      "summary": "mesh it with gsl and check the mesh against the field: it compiles, it is closed and manifold, it points outward, it stops short of the @scene box, and its volume is the field's",
      "signature": "(path: Path, *, mesh: Path | None = None, define: tuple[str, ...] = (), depth: int | None = None, strict: bool = False, verbose: bool = False) -> CheckResult",
      "doc": 56
+    },
+    {
+     "name": "assemble",
+     "kind": "function",
+     "signature": "(out: Path, parts: list, *, name: str = 'assembly') -> Path",
+     "doc": 57
     }
    ]
   }
@@ -617,19 +623,19 @@
   {
    "name": "build123d",
    "module": "cad.build123d",
-   "doc": 57,
+   "doc": 58,
    "members": [
     {
      "name": "Angle",
      "kind": "function",
      "signature": "(*, label: str | None = None, min: float | None = None, max: float | None = None, group: str | None = None) -> Param",
-     "doc": 58
+     "doc": 59
     },
     {
      "name": "Bool",
      "kind": "function",
      "signature": "(*, label: str | None = None, group: str | None = None) -> Param",
-     "doc": 59
+     "doc": 60
     },
     {
      "name": "ClosestPoints",
@@ -640,25 +646,25 @@
      "name": "Count",
      "kind": "function",
      "signature": "(*, label: str | None = None, min: float | None = None, max: float | None = None, group: str | None = None) -> Param",
-     "doc": 60
+     "doc": 61
     },
     {
      "name": "Edges",
      "kind": "function",
      "signature": "(*, label: str | None = None, max: int | None = None, group: str | None = None) -> Param",
-     "doc": 61
+     "doc": 62
     },
     {
      "name": "Enum",
      "kind": "function",
      "signature": "(choices: Mapping[str, str] | list[str] | tuple[str, ...], *, label: str | None = None, group: str | None = None) -> Param",
-     "doc": 62
+     "doc": 63
     },
     {
      "name": "Faces",
      "kind": "function",
      "signature": "(*, label: str | None = None, max: int | None = None, group: str | None = None) -> Param",
-     "doc": 63
+     "doc": 64
     },
     {
      "name": "FeatureError",
@@ -667,7 +673,7 @@
       "ValueError"
      ],
      "signature": "(message: str, *, feature: str | None = None, param: str | None = None)",
-     "doc": 64
+     "doc": 65
     },
     {
      "name": "GeometryError",
@@ -675,7 +681,7 @@
      "bases": [
       "RuntimeError"
      ],
-     "doc": 65
+     "doc": 66
     },
     {
      "name": "GeometryIssue",
@@ -686,7 +692,7 @@
      "name": "Length",
      "kind": "function",
      "signature": "(*, label: str | None = None, min: float | None = None, max: float | None = None, group: str | None = None) -> Param",
-     "doc": 66
+     "doc": 67
     },
     {
      "name": "MassProperties",
@@ -697,289 +703,289 @@
      "name": "Number",
      "kind": "function",
      "signature": "(*, label: str | None = None, min: float | None = None, max: float | None = None, group: str | None = None) -> Param",
-     "doc": 67
+     "doc": 68
     },
     {
      "name": "animation",
      "kind": "function",
      "signature": "(assembly: Any, name: str, *, duration: Any) -> Any",
-     "doc": 68
+     "doc": 69
     },
     {
      "name": "annotate",
      "kind": "function",
      "signature": "(shape: Any, *annotations: dict[str, Any]) -> Any",
-     "doc": 69
+     "doc": 70
     },
     {
      "name": "body",
      "kind": "function",
      "signature": "(part: Any, name: str | None = None) -> Any",
-     "doc": 70
+     "doc": 71
     },
     {
      "name": "boundary_edges",
      "kind": "function",
      "signature": "(shell: Shell) -> tuple[Edge, ...]",
-     "doc": 71
+     "doc": 72
     },
     {
      "name": "camera",
      "kind": "function",
      "signature": "(direction: Iterable[float], up: Iterable[float]) -> dict[str, Any]",
-     "doc": 72
+     "doc": 73
     },
     {
      "name": "closest_points",
      "kind": "function",
      "signature": "(a: Shape, b: Shape) -> ClosestPoints",
-     "doc": 73
+     "doc": 74
     },
     {
      "name": "cnc",
      "kind": "function",
      "signature": "(shape: Any, *, material: str | None = None, axes: int | None = None, turning: bool = False, tools: Any = None, stock: Any = None, strict: bool = False) -> Any",
-     "doc": 74
+     "doc": 75
     },
     {
      "name": "configuration_sequence",
      "kind": "function",
      "signature": "(assembly: Any, name: str, waypoints_or_fn: Any = None, *, sweep: Any = None, duration: Any = None, ease: str = 'cubic', **removed: Any) -> Any",
-     "doc": 75
+     "doc": 76
     },
     {
      "name": "datum",
      "kind": "function",
      "signature": "(letter: str, ref: Any, *, label: str | None = None, presentation: dict | None = None) -> dict[str, Any]",
-     "doc": 76
+     "doc": 77
     },
     {
      "name": "dfm",
      "kind": "function",
      "signature": "(shape: Any, *, process: str | None = None, candidates: bool = False, strict: bool = False, **options: Any) -> Any",
-     "doc": 77
+     "doc": 78
     },
     {
      "name": "dimensional_location",
      "kind": "function",
      "signature": "(id: str, ref_from: Any, ref_to: Any, *, tolerance: dict | None = None, basic: bool = False, label: str | None = None, presentation: dict | None = None) -> dict[str, Any]",
-     "doc": 78
+     "doc": 79
     },
     {
      "name": "dimensional_size",
      "kind": "function",
      "signature": "(id: str, ref: Any, *, tolerance: dict | None = None, label: str | None = None, presentation: dict | None = None) -> dict[str, Any]",
-     "doc": 79
+     "doc": 80
     },
     {
      "name": "feature",
      "kind": "function",
      "signature": "(name: str | None = None, *, collapsed: tuple[str, ...] | list[str] = (), **params: Param) -> Callable[[Callable], Callable]",
-     "doc": 80
+     "doc": 81
     },
     {
      "name": "flatness_tolerance",
      "kind": "function",
      "signature": "(id: str, ref: Any, value: float, *, label: str | None = None, presentation: dict | None = None) -> dict[str, Any]",
-     "doc": 81
+     "doc": 82
     },
     {
      "name": "frame",
      "kind": "function",
      "signature": "(part: Any, name: str, location: Any) -> Any",
-     "doc": 82
+     "doc": 83
     },
     {
      "name": "free",
      "kind": "function",
      "signature": "(shape: Any) -> Any",
-     "doc": 83
+     "doc": 84
     },
     {
      "name": "gear_pair",
      "kind": "function",
      "signature": "(assembly: Any, name: str, **joints: Any) -> Any",
-     "doc": 84
+     "doc": 85
     },
     {
      "name": "general_profile",
      "kind": "function",
      "signature": "(id: str, value: float, *, datums: Iterable[str] = (), label: str | None = None) -> dict[str, Any]",
-     "doc": 85
+     "doc": 86
     },
     {
      "name": "general_tolerance",
      "kind": "function",
      "signature": "(id: str, standard: str, *, label: str | None = None) -> dict[str, Any]",
-     "doc": 86
+     "doc": 87
     },
     {
      "name": "is_sound",
      "kind": "function",
      "signature": "(shape: Shape) -> bool",
-     "doc": 87
+     "doc": 88
     },
     {
      "name": "leaves",
      "kind": "function",
      "signature": "(tree: Any, *, paths: bool = False) -> list[Any]",
-     "doc": 88
+     "doc": 89
     },
     {
      "name": "limits",
      "kind": "function",
      "signature": "(*args: Any, **kwargs: Any) -> Any",
-     "doc": 89
+     "doc": 90
     },
     {
      "name": "link",
      "kind": "function",
      "signature": "(shape: Any, name: str) -> Any",
-     "doc": 90
+     "doc": 91
     },
     {
      "name": "mass",
      "kind": "function",
      "signature": "(shape: Any, grams: float) -> Any",
-     "doc": 91
+     "doc": 92
     },
     {
      "name": "mass_properties",
      "kind": "function",
      "signature": "(bodies: Iterable[tuple[Solid, float]]) -> MassProperties",
-     "doc": 92
+     "doc": 93
     },
     {
      "name": "materials",
      "kind": "module",
      "module": "cad.build123d.materials",
-     "doc": 93,
+     "doc": 94,
      "members": [
       {
        "name": "soldermask",
        "kind": "function",
        "signature": "(color: Color = 'green', finish: Finish = 'glossy') -> FinishedMaterial",
-       "doc": 94
+       "doc": 95
       },
       {
        "name": "soldermask_green",
        "kind": "function",
        "signature": "() -> FinishedMaterial",
-       "doc": 95
+       "doc": 96
       },
       {
        "name": "soldermask_matte_black",
        "kind": "function",
        "signature": "() -> FinishedMaterial",
-       "doc": 96
+       "doc": 97
       },
       {
        "name": "fr4",
        "kind": "function",
        "signature": "() -> FinishedMaterial",
-       "doc": 97
+       "doc": 98
       },
       {
        "name": "silkscreen",
        "kind": "function",
        "signature": "(color: Color = 'white') -> FinishedMaterial",
-       "doc": 98
+       "doc": 99
       },
       {
        "name": "bare_copper",
        "kind": "function",
        "signature": "(oxidized: bool = False) -> FinishedMaterial",
-       "doc": 99
+       "doc": 100
       },
       {
        "name": "enig",
        "kind": "function",
        "signature": "() -> FinishedMaterial",
-       "doc": 100
+       "doc": 101
       },
       {
        "name": "hasl",
        "kind": "function",
        "signature": "(lead_free: bool = True) -> FinishedMaterial",
-       "doc": 101
+       "doc": 102
       },
       {
        "name": "solder",
        "kind": "function",
        "signature": "() -> FinishedMaterial",
-       "doc": 102
+       "doc": 103
       },
       {
        "name": "mold_compound",
        "kind": "function",
        "signature": "() -> FinishedMaterial",
-       "doc": 103
+       "doc": 104
       },
       {
        "name": "ceramic",
        "kind": "function",
        "signature": "(color: Color = 'white') -> FinishedMaterial",
-       "doc": 104
+       "doc": 105
       },
       {
        "name": "led_lens",
        "kind": "function",
        "signature": "(color: Color = 'clear', diffused: bool = False) -> FinishedMaterial",
-       "doc": 105
+       "doc": 106
       },
       {
        "name": "connector_housing",
        "kind": "function",
        "signature": "(color: Color = 'black') -> FinishedMaterial",
-       "doc": 106
+       "doc": 107
       },
       {
        "name": "anodized",
        "kind": "function",
        "signature": "(color: Color = 'clear', substrate: FinishedMaterial | None = None) -> FinishedMaterial",
-       "doc": 107
+       "doc": 108
       },
       {
        "name": "anodized_black",
        "kind": "function",
        "signature": "() -> FinishedMaterial",
-       "doc": 108
+       "doc": 109
       },
       {
        "name": "powder_coat",
        "kind": "function",
        "signature": "(color: Color = 'black', finish: Sheen = 'satin', substrate: FinishedMaterial | None = None) -> FinishedMaterial",
-       "doc": 109
+       "doc": 110
       },
       {
        "name": "powder_coat_black",
        "kind": "function",
        "signature": "() -> FinishedMaterial",
-       "doc": 110
+       "doc": 111
       },
       {
        "name": "bead_blasted",
        "kind": "function",
        "signature": "(substrate: FinishedMaterial | None = None) -> FinishedMaterial",
-       "doc": 111
+       "doc": 112
       },
       {
        "name": "brushed",
        "kind": "function",
        "signature": "(substrate: FinishedMaterial | None = None) -> FinishedMaterial",
-       "doc": 112
+       "doc": 113
       },
       {
        "name": "zinc_plated",
        "kind": "function",
        "signature": "(passivation: str = 'clear', substrate: FinishedMaterial | None = None) -> FinishedMaterial",
-       "doc": 113
+       "doc": 114
       },
       {
        "name": "black_oxide",
        "kind": "function",
        "signature": "(oiled: bool = True, substrate: FinishedMaterial | None = None) -> FinishedMaterial",
-       "doc": 114
+       "doc": 115
       }
      ]
     },
@@ -987,140 +993,140 @@
      "name": "mechanism_state",
      "kind": "function",
      "signature": "(assembly: Any, name: str, **values: Any) -> Any",
-     "doc": 115
+     "doc": 116
     },
     {
      "name": "memo",
      "kind": "function",
      "signature": "(function: Any = None, /, **options: Any) -> Any",
-     "doc": 116
+     "doc": 117
     },
     {
      "name": "molding",
      "kind": "function",
      "signature": "(shape: Any, *, material: str | None = None, pull: Any = None, wall_limit: float | None = None, zero_tol: float | None = None, cavities: int | None = None, candidates: bool = False, strict: bool = False) -> Any",
-     "doc": 117
+     "doc": 118
     },
     {
      "name": "note",
      "kind": "function",
      "signature": "(id: str, text: str, *, faces: Any = (), annotations: Iterable[str] = (), label: str | None = None, presentation: dict | None = None) -> dict[str, Any]",
-     "doc": 118
+     "doc": 119
     },
     {
      "name": "overlap_volume",
      "kind": "function",
      "signature": "(a: Solid | Compound, b: Solid | Compound) -> float",
-     "doc": 119
+     "doc": 120
     },
     {
      "name": "paint",
      "kind": "function",
      "signature": "(shape: Any, faces: Any, color: Any) -> Any",
-     "doc": 120
+     "doc": 121
     },
     {
      "name": "place",
      "kind": "function",
      "signature": "(anchor: Iterable[float], offset: Iterable[float] = (0.0, 0.0, 0.0)) -> dict[str, Any]",
-     "doc": 121
+     "doc": 122
     },
     {
      "name": "plus_minus_tolerance",
      "kind": "function",
      "signature": "(upper: float, lower: float | None = None) -> dict[str, Any]",
-     "doc": 122
+     "doc": 123
     },
     {
      "name": "point_mass",
      "kind": "function",
      "signature": "(part: Any, grams: float, at: Any, *, name: str | None = None, inertia: tuple[float, float, float] | None = None) -> Any",
-     "doc": 123
+     "doc": 124
     },
     {
      "name": "posed",
      "kind": "function",
      "signature": "(assembly: Any, state: Any) -> Any",
-     "doc": 124
+     "doc": 125
     },
     {
      "name": "position_tolerance",
      "kind": "function",
      "signature": "(id: str, ref: Any, value: float, *, datums: Iterable[str], diameter_zone: bool = True, label: str | None = None, presentation: dict | None = None) -> dict[str, Any]",
-     "doc": 125
+     "doc": 126
     },
     {
      "name": "printing",
      "kind": "function",
      "signature": "(shape: Any, *, material: str | None = None, technology: str | None = None, build_volume: Any = None, angle_limit: float | None = None, layer_height: float | None = None, nozzle: float | None = None, printer: Any = None, candidates: bool = False, strict: bool = False) -> Any",
-     "doc": 126
+     "doc": 127
     },
     {
      "name": "rack_and_pinion_pair",
      "kind": "function",
      "signature": "(assembly: Any, name: str, **joints: Any) -> Any",
-     "doc": 127
+     "doc": 128
     },
     {
      "name": "screw_pair",
      "kind": "function",
      "signature": "(assembly: Any, name: str, **joints: Any) -> Any",
-     "doc": 128
+     "doc": 129
     },
     {
      "name": "section",
      "kind": "function",
      "signature": "(axis: str, at: float, *, invert: bool = False) -> dict[str, Any]",
-     "doc": 129
+     "doc": 130
     },
     {
      "name": "self_intersections",
      "kind": "function",
      "signature": "(shape: Shape) -> tuple[GeometryIssue, ...]",
-     "doc": 130
+     "doc": 131
     },
     {
      "name": "sheet_metal",
      "kind": "function",
      "signature": "(shape: Any, *, material: str | None = None, thickness: float | None = None, k_factor: float | None = None, bend_radius: float | None = None, kerf: float | None = None, sheet_size: Any = None, strict: bool = False) -> Any",
-     "doc": 131
+     "doc": 132
     },
     {
      "name": "surface_profile_tolerance",
      "kind": "function",
      "signature": "(id: str, refs: Any, value: float, *, datums: Iterable[str] = (), label: str | None = None, presentation: dict | None = None) -> dict[str, Any]",
-     "doc": 132
+     "doc": 133
     },
     {
      "name": "topology_errors",
      "kind": "function",
      "signature": "(shape: Shape) -> tuple[GeometryIssue, ...]",
-     "doc": 133
+     "doc": 134
     },
     {
      "name": "unfold",
      "kind": "function",
      "signature": "(shape: Any, *, thickness: float | None = None, k_factor: float | None = None, material: str | None = None, bend_lines: bool = False) -> Any",
-     "doc": 134
+     "doc": 135
     },
     {
      "name": "view",
      "kind": "function",
      "signature": "(name: str, *, camera: str | dict, shows: Sequence[str] | None = None, section: dict | None = None, place: Mapping[str, dict] | None = None, label: str | None = None) -> dict[str, Any]",
-     "doc": 135
+     "doc": 136
     }
    ]
   },
   {
    "name": "kicad",
    "module": "cad.kicad",
-   "doc": 136,
+   "doc": 137,
    "members": [
     {
      "name": "Routed",
      "kind": "class",
      "signature": "(connections: tuple[Any, ...], tracks: int, vias: int, length: float, seconds: float, warnings: tuple[str, ...] = ())",
-     "doc": 137,
+     "doc": 138,
      "members": [
       {
        "name": "ok",
@@ -1136,7 +1142,7 @@
        "name": "human_lines",
        "kind": "method",
        "signature": "() -> list[str]",
-       "doc": 138
+       "doc": 139
       }
      ]
     },
@@ -1144,119 +1150,119 @@
      "name": "route",
      "kind": "function",
      "signature": "(board: Any, connections: Sequence[Any] | None = None, *, layers: Any = None, width: float | None = None, clearance: float | None = None, vias: int | None = None, via_cost: float | None = None) -> Routed",
-     "doc": 139
+     "doc": 140
     }
    ]
   },
   {
    "name": "trimesh",
    "module": "cad.trimesh",
-   "doc": 140,
+   "doc": 141,
    "members": [
     {
      "name": "orientations",
      "kind": "function",
      "signature": "(mesh: Any, *, units: str = 'mm', angle_limit: float = 45.0) -> dict[str, Any]",
-     "doc": 141
+     "doc": 142
     },
     {
      "name": "printing",
      "kind": "function",
      "signature": "(mesh: Any, *, units: str = 'mm', samples: int = 2000, angle_limit: float = 45.0) -> dict[str, Any]",
-     "doc": 142
+     "doc": 143
     }
    ]
   },
   {
    "name": "mujoco",
    "module": "cad.mujoco",
-   "doc": 143,
+   "doc": 144,
    "members": [
     {
      "name": "check",
      "kind": "function",
      "signature": "(path: Path, *, strict: bool = False, verbose: bool = False) -> CheckResult",
-     "doc": 144
+     "doc": 145
     },
     {
      "name": "collisions",
      "kind": "function",
      "signature": "(spec, part)",
-     "doc": 145
+     "doc": 146
     },
     {
      "name": "decompose",
      "kind": "function",
      "signature": "(spec, part, *, max_hulls=16, threshold=None)",
-     "doc": 146
+     "doc": 147
     },
     {
      "name": "fit",
      "kind": "function",
      "signature": "(spec, part, kind)",
-     "doc": 147
+     "doc": 148
     },
     {
      "name": "parts",
      "kind": "function",
      "signature": "(spec)",
-     "doc": 148
+     "doc": 149
     },
     {
      "name": "save",
      "kind": "function",
      "signature": "(spec, path)",
-     "doc": 149
+     "doc": 150
     },
     {
      "name": "spec",
      "kind": "function",
      "signature": "(thing, *, assets=None, tolerance=None, zero=None)",
-     "doc": 150
+     "doc": 151
     }
    ]
   },
   {
    "name": "coacd",
    "module": "cad.coacd",
-   "doc": 151
+   "doc": 152
   },
   {
    "name": "netgen",
    "module": "cad.netgen",
-   "doc": 152
+   "doc": 153
   },
   {
    "name": "calculix",
    "module": "cad.calculix",
-   "doc": 153
+   "doc": 154
   },
   {
    "name": "freecad",
    "module": "cad.freecad",
-   "doc": 154
+   "doc": 155
   },
   {
    "name": "omega",
    "module": "cad.omega",
-   "doc": 155
+   "doc": 156
   },
   {
    "name": "blender",
    "module": "cad.blender",
-   "doc": 156,
+   "doc": 157,
    "members": [
     {
      "name": "Clip",
      "kind": "class",
      "signature": "(name: str, kind: str, duration: float)",
-     "doc": 157
+     "doc": 158
     },
     {
      "name": "Model",
      "kind": "class",
      "signature": "(root: bpy.types.Object, roots: list, objects: dict, nodes: dict, clips: dict, box: tuple, fps: int, clip: str | None = None)",
-     "doc": 158,
+     "doc": 159,
      "members": [
       {
        "name": "center",
@@ -1272,13 +1278,13 @@
        "name": "play",
        "kind": "method",
        "signature": "(name: str | None) -> None",
-       "doc": 159
+       "doc": 160
       },
       {
        "name": "bounds",
        "kind": "method",
        "signature": "() -> tuple",
-       "doc": 160
+       "doc": 161
       }
      ]
     },
@@ -1286,20 +1292,20 @@
      "name": "load",
      "kind": "function",
      "signature": "(path: str | Path, clip: str | None = None, fps: int = 24) -> Model",
-     "doc": 161
+     "doc": 162
     }
    ]
   },
   {
    "name": "orcaslicer",
    "module": "cad.orcaslicer",
-   "doc": 162,
+   "doc": 163,
    "members": [
     {
      "name": "Completed",
      "kind": "class",
      "signature": "(printer: Path, process: Path, filaments: tuple[Path, ...])",
-     "doc": 163,
+     "doc": 164,
      "members": [
       {
        "name": "human_lines",
@@ -1312,7 +1318,7 @@
      "name": "Presets",
      "kind": "class",
      "signature": "(kind: str, names: tuple[str, ...])",
-     "doc": 164,
+     "doc": 165,
      "members": [
       {
        "name": "human_lines",
@@ -1325,7 +1331,7 @@
      "name": "Thumbnails",
      "kind": "class",
      "signature": "(path: Path, sizes: tuple[str, ...], replaced: int)",
-     "doc": 165,
+     "doc": 166,
      "members": [
       {
        "name": "human_lines",
@@ -1338,19 +1344,19 @@
      "name": "complete",
      "kind": "function",
      "signature": "(*, printer: str, process: str, filament: tuple[str, ...] = (), out: Path = Path('presets'), profiles: tuple[str, ...] = ()) -> Completed",
-     "doc": 166
+     "doc": 167
     },
     {
      "name": "presets",
      "kind": "function",
      "signature": "(kind: Literal['machine', 'process', 'filament'], *, match: str = '', profiles: tuple[str, ...] = ()) -> Presets",
-     "doc": 167
+     "doc": 168
     },
     {
      "name": "thumbnails",
      "kind": "function",
      "signature": "(path: Path, *, image: Path, size: tuple[str, ...] = ()) -> Thumbnails",
-     "doc": 168
+     "doc": 169
     }
    ]
   }
@@ -1409,10 +1415,11 @@
   "What the schematic at ``path`` holds, as plain data: ``file``, ``root``, ``format``, ``sheets``,\n``parts``, ``nets`` and ``counts``; with ``ref``, ``resolved``: what that reference names\n(``cad kicad_sch inspect``).",
   "Check the KiCad schematic SCHEMATIC with KiCad's electrical rules check.\n\nRuns ``kicad-cli sch erc`` on the saved hierarchy (from its project's root sheet) with every\nseverity reported, and lists each violation with its sheet and where it is (millimetres on that\nsheet's page). Beside KiCad's, a warning for every pin joined some other way besides, and every wire's\nend, that lies on a wire's span with no junction there (``pin_on_wire_span``, ``wire_end_on_wire_span``):\nKiCad joins them and its ERC passes. A pin whose one connection is a wire's span is KiCad's own straight\nrun through a pin (it saves a rail drawn to each pin as one wire across them), not a finding. The schematic fails when any error-severity violation exists; warnings are reported and\ndo not fail it.\n\nschematic: the .kicad_sch to check (any sheet of its project: the check reads the whole hierarchy).",
   "The schematic at ``schematic`` (its project's root sheet, or any sheet) open in KiCad, for a ``with``\nblock: ``with kicad_sch.edit(\"design.kicad_sch\") as s:`` hands the block KiPy's open schematic (kicode's\n``kicode.schematic.Schematic``), through kicode's headless ``kicad-cli api-server``, its project's symbol\nlibraries (its own ``sym-lib-table``) loaded first; a placement from a library the project does not list\nis refused in one line naming it. At the block's end the schematic is saved when it was changed, so a\nblock that changes nothing leaves the file byte for byte; when the block raises, nothing is saved and the\nexception goes on. A schematic not there yet is made by KiCad, with its project, and saved. A\n``kicad_pcb.edit`` of the same project inside the block shares its KiCad. Needs the kicad extra\n(``cad[kicad]``; ``cad run`` gives a script that calls it the extra).",
-  "``cad.gsl``: the GSL document type (``cad.registry``), an implicit (signed-distance) model in omega-core's\nlanguage.\n\nA ``.gsl`` is a field: negative inside the part, with booleans, blends, lattices and offsets as arithmetic on\nfields. No decorator: a model is authored as text, not made by a script. It is shown as it is, the page marching\nthe field itself, and it is asked about through the field while it is written (``cad run gsl eval``, ``cad run gsl\nrender``: omega's own ``gsl``, the omega integration's, ``cad.omega``).\n\nIts operations are for the mesh, which is a translation of the field for something that needs triangles and is\nmade when one is wanted, not on every edit. ``gsl`` writes a mesh it got wrong as readily as a right one, so each\nholds the mesh to the field, and all three hold the same mesh: gsl's ``eval`` mesher over the ``@scene`` box, at\nthe values and depth given, judged once and kept by what made it (``cad.omega._mesh``):\n\n- ``validate`` (``cad gsl validate part.gsl``) meshes the model and judges the mesh, or judges the STL given.\n- ``export`` (``cad gsl export part.gsl part.stl``) writes the mesh that passed as a GLB, an STL or a 3MF (the\n  engine's mesh export converts the GLB), and nothing where it did not.\n- ``snapshot`` (``cad gsl snapshot part.gsl part.png``) draws the mesh that passed as a GLB's still is drawn (the\n  engine's snapshot): the checked mesh, not the field the viewer marches.\n\n``validate`` and ``export`` are generated MIRRORS of their functions. Everything loads on first use: ``import\ncad.gsl`` imports no omega_core. A function called where the integration's extra is missing says so by name\n(``cad[omega]``).",
-  "Write one GSL model's mesh to OUT (.glb, .stl or .3mf), with values for its names, once it has passed.\n\nThe mesh is ``validate``'s: meshed by omega's ``gsl`` and judged against the field exactly as it judges one,\nand one that fails is not written, OUT left as it was. A GLB holds a node for each of the model's returns,\nnamed for it, with a normal at every vertex from the field's gradient; an STL or a 3MF is the engine's\nconversion of that GLB (``cad glb export``). The mesh is kept by the model's bytes, the files it imports, the\nvalues and the depth, so the same question is answered from what is kept (``measurements[\"cached\"]``).\nWhat was written is ``measurements[\"written\"]``.\n\npath: the .gsl model to mesh.\nout: the file to write: its suffix names the format (.glb, .stl or .3mf).\ndefine: a value for one of the model's top-level names, as name=number (r=6.5); repeat it for several.\ndepth: the mesher's octree depth (gsl's own is 9); one more halves the cell and takes about four times as long.\nstrict: treat warnings as blocking.\nverbose: narrate the target on stderr.",
+  "``cad.gsl``: the GSL document type (``cad.registry``), an implicit (signed-distance) model in omega-core's\nlanguage.\n\nA ``.gsl`` is a field: negative inside the part, with booleans, blends, lattices and offsets as arithmetic on\nfields. No decorator: a model is authored as text, not made by a script. It is shown as it is, the page marching\nthe field itself, and it is asked about through the field while it is written (``cad run gsl eval``, ``cad run gsl\nrender``: omega's own ``gsl``, the omega integration's, ``cad.omega``).\n\nIts operations are for the mesh, which is a translation of the field for something that needs triangles and is\nmade when one is wanted, not on every edit. ``gsl`` writes a mesh it got wrong as readily as a right one, so each\nholds the mesh to the field, and all three hold the same mesh: gsl's ``eval`` mesher over the ``@scene`` box, at\nthe values and depth given, judged once and kept by what made it (``cad.omega._mesh``):\n\n- ``validate`` (``cad gsl validate part.gsl``) meshes the model and judges the mesh, or judges the STL given.\n- ``export`` (``cad gsl export part.gsl part.stl``) writes the mesh that passed as a GLB, an STL or a 3MF (the\n  engine's mesh export converts the GLB), and nothing where it did not; or, to a ``.step``, as one solid any CAD\n  program opens, held to the field (``cad.omega._step``).\n\n``assemble(out, parts)`` writes part STEP files, faceted and exact alike, as one STEP assembly as they are, so a\nlattice's faceted solid is not written again in a larger form (``cad._internal.step_assembly``). It is no command.\n- ``snapshot`` (``cad gsl snapshot part.gsl part.png``) draws the mesh that passed as a GLB's still is drawn (the\n  engine's snapshot): the checked mesh, not the field the viewer marches.\n\n``validate`` and ``export`` are generated MIRRORS of their functions. Everything loads on first use: ``import\ncad.gsl`` imports no omega_core. A function called where the integration's extra is missing says so by name\n(``cad[omega]``).",
+  "Write one GSL model's mesh to OUT (.glb, .stl, .3mf or .step), with values for its names, once it has passed.\n\nThe mesh is ``validate``'s: meshed by omega's ``gsl`` and judged against the field exactly as it judges one,\nand one that fails is not written, OUT left as it was. A GLB holds a node for each of the model's returns,\nnamed for it, with a normal at every vertex from the field's gradient; an STL or a 3MF is the engine's\nconversion of that GLB (``cad glb export``). The mesh is kept by the model's bytes, the files it imports, the\nvalues and the depth, so the same question is answered from what is kept (``measurements[\"cached\"]``).\nWhat was written is ``measurements[\"written\"]``.\n\nA ``.step`` is one solid any CAD program opens: the mesh as planar faces (a faceted B-rep), reduced to the\nfewest that stay within 0.2 mm of the field both ways, meshed one deeper where gsl's own depth is not, and read\nback by the kernel before it is written; build123d reads it with ``step.read`` and fuses it with exact parts.\n\npath: the .gsl model to mesh.\nout: the file to write: its suffix names the format (.glb, .stl, .3mf or .step).\ndefine: a value for one of the model's top-level names, as name=number (r=6.5); repeat it for several.\ndepth: the mesher's octree depth (gsl's own is 9); one more halves the cell and takes about four times as long.\ntolerance: for a .step, the mm its surface may depart from the model's either way (0.2 without it).\nstrict: treat warnings as blocking.\nverbose: narrate the target on stderr.",
   "Draw one GSL model's checked mesh into ``out`` (a .png, or a folder to name one in) as the viewer draws a\nGLB: the mesh ``validate`` judges and ``export`` writes, at the values and depth given, drawn by the engine's\nsnapshot with a GLB's options (``cad.glb.snapshot``). The field itself is what the viewer marches; a still is\nof the mesh, which is what a file of the model holds. A model whose mesh does not pass is drawn nowhere: a\n``ValueError`` names what failed (``validate`` says it in full). Answers the engine's ``Drawn``.",
   "Mesh one GSL model with omega's ``gsl`` and check the mesh against the model's field.\n\nThe mesh is the one ``export`` writes and ``snapshot`` draws, at the same values and depth: gsl's ``eval``\nmesher over the ``@scene`` box, a body for each of the model's returns. ``gsl`` exits 0 on a mesh it got\nwrong, so each is judged here: it compiles; it has triangles; every edge is shared by exactly two of them\n(no holes, nothing non-manifold); it encloses a positive volume (not inside-out); it stops short of the\n``@scene`` box (not cut off: a model needs ``@scene``); and its volume lies within the bracket omega's\nevaluator proves for the field (nothing thinner than a cell lost). Zero-area triangles are a warning, and so\nis a bracket the evaluator could not narrow to 1% either side of its middle (``volume_unproven``: a\nlattice, a blend), which proves no lost wall absent. A gsl that stops before it answers (out of memory) is\nsaid as such (``mesher_stopped``), not as a fault of the model. Errors always block; under ``strict``\nwarnings do too.\nA mesh that passed is kept, so ``export`` and ``snapshot`` of the same model and values mesh nothing again.\n\npath: the .gsl model to check.\nmesh: an STL of this model to judge instead of meshing it here (one written by `gsl compile -t stl`).\ndefine: a value for one of the model's top-level names, as name=number (r=6.5); repeat it for several.\ndepth: the mesher's octree depth (gsl's own is 9); one more halves the cell and takes about four times as long.\nstrict: treat warnings as blocking.\nverbose: narrate the target on stderr.",
+  "Write part STEP files as one STEP assembly at ``out``, each part's file copied in as it is written: a\nfaceted solid from ``export`` stays faceted and an exact part exact, so the assembly is the size of its parts\n(a kernel's writer writes a faceted lattice again at about six times the bytes). Returns ``out``.\n\nout: the assembly's STEP file.\nparts: ``(step_file, label, placement)`` for each part, the placement ``(x, y, z)`` mm or a build123d\n    ``Location``; a file given twice is copied in once. Each file holds one part, not an assembly.\nname: the assembly's name.",
   "``cad.build123d``: the build123d integration -- our helpers that take build123d's objects.\n\nbuild123d (and the OCCT kernel under it, OCP) is the integration model code builds with. Its extra\nis ``cad[build123d]``; its code runs in the process that calls it. This namespace holds only what WE\ndefine for it, never build123d itself (``import build123d as bd`` stays build123d's): the producers\nthat make the document types from a build123d shape (``_producers``, registered in ``cad.registry``),\nand the helpers a model calls with build123d objects:\n\n* ``memo``: a function worth replaying on a later build (the engine's **Memo functions**);\n* ``feature``: a function of the project's own declared one feature of the design tree, by a name, with\n  its parameters' specs (``Length``, ``Angle``, ``Count``, ``Number``, ``Bool``, ``Enum``, and the ``Faces`` or\n  ``Edges`` it acts on) checked on each call (``FeatureError``) and shown as its dialog's: Onshape's\n  FeatureScript, for build123d (``_features``);\n* ``paint(shape, faces, material)``: a material or colour on some faces;\n* what a part declares for a robot description, each a fact of the machine:\n  ``frame(part, name, location)``, a named frame in its own frame (a robot description's sites),\n  ``body(part, name=)``, a body of its own fixed to its link, ``limits(assembly, joint, effort=,\n  velocity=)``, a joint's drive limits, ``mass(shape, grams)``, what a part or an assembly weighs in\n  all, ``point_mass(part, grams, at, name=, inertia=)``, a lump its solids leave out, ``free(shape)``, a\n  base not bolted to the world, and ``link(shape, name)``, the name of the link its parts make;\n* the mechanism, as ISO 10303-242 (AP242) names its entities: ``mechanism_state``\n  (``mechanism_state_representation``), ``configuration_sequence``\n  (``interpolated_configuration_sequence``), ``gear_pair``, ``rack_and_pinion_pair``, ``screw_pair``,\n  and ``posed(assembly, state)``, a copy of the assembly at a state;\n* ``animation(assembly, name, duration=)``: a glTF animation, baked into each GLB the model declares;\n* measurements of native geometry: ``closest_points``, ``overlap_volume``, ``is_sound``,\n  ``topology_errors``, ``boundary_edges``, ``self_intersections``, ``mass_properties`` and their\n  result types;\n* ``leaves(tree)``: every leaf of a tree (``step.read``'s, ``xbf.read``'s, a model's ``.shape``) placed where\n  it stands, out of the tree, on the same B-rep: what ``located`` gives without copying the tree;\n* the manufacturing check of exact geometry, a ``CheckResult`` with its findings at refs (``plate/face 7``):\n  ``dfm(shape, process=...)`` -- what ``cad.step.dfm`` and ``cad.xbf.dfm`` run on a file's or a document's\n  B-rep (``_dfm_check``; the measurements ``_dfm_brep`` and ``_dfm_<process>``) -- with ``cnc``,\n  ``sheet_metal``, ``molding`` and ``printing`` its four processes by name;\n  and ``unfold(shape, k_factor=)``, a bent sheet's flat pattern, its bends unrolled by their bend allowance;\n* semantic PMI on a part's faces, as AP242 names its entities (the engine's **PMI**):\n  ``annotate(part, ...)`` gives it; ``datum``, ``dimensional_size``, ``dimensional_location``,\n  ``plus_minus_tolerance``, ``flatness_tolerance``, ``position_tolerance`` and\n  ``surface_profile_tolerance`` write theirs; ``limits(lower, upper)``, ``general_profile``, ``general_tolerance`` and\n  ``place`` write none of their own, and ``note`` and ``view`` (with ``camera`` and ``section``) are\n  XCAF's, in the xbf and in no STEP;\n* ``materials``, a submodule: named looks for what bd_materials' catalogue lacks (solder mask, ENIG,\n  moulding compound, anodized, powder coat, ...), each a native ``bd_materials.FinishedMaterial``.\n\nEvery name loads on first use: ``import cad.build123d`` imports no CAD kernel.",
   "An angle, in degrees (``isAngle``).",
   "A switch, a check box in the dialog (FeatureScript's ``is boolean``).",

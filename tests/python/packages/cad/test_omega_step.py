@@ -98,6 +98,18 @@ class ReducedTest(unittest.TestCase):
         self.assertEqual((4, 4, 0, 0), (len(vertices), len(faces), shape["non_manifold_edges"], shape["open_edges"]))
 
 
+class ExportTest(unittest.TestCase):
+    def test_a_tolerance_is_refused_for_a_mesh_which_is_written_as_meshed(self) -> None:
+        from cad.gsl import export
+
+        with tempfile.TemporaryDirectory() as folder:
+            model = Path(folder) / "ball.gsl"
+            model.write_text(BALL, encoding="utf-8")
+            result = export(model, Path(folder) / "ball.stl", tolerance=0.3)
+        self.assertFalse(result.ok)
+        self.assertIn("tolerance is for a .step", result.findings[0].message)
+
+
 @unittest.skipUnless(MESHES and HAS_KERNEL and HAS_SIMPLIFY, NEEDS_MESH)
 class StepTest(unittest.TestCase):
     def test_a_ball_is_written_within_tolerance_and_as_few_faces_as_hold_it(self) -> None:
