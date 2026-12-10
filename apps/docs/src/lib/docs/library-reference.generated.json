@@ -1293,13 +1293,13 @@
   {
    "name": "orcaslicer",
    "module": "cad.orcaslicer",
-   "doc": 135,
+   "doc": 162,
    "members": [
     {
      "name": "Completed",
      "kind": "class",
      "signature": "(printer: Path, process: Path, filaments: tuple[Path, ...])",
-     "doc": 136,
+     "doc": 163,
      "members": [
       {
        "name": "human_lines",
@@ -1312,7 +1312,7 @@
      "name": "Presets",
      "kind": "class",
      "signature": "(kind: str, names: tuple[str, ...])",
-     "doc": 137,
+     "doc": 164,
      "members": [
       {
        "name": "human_lines",
@@ -1325,7 +1325,7 @@
      "name": "Thumbnails",
      "kind": "class",
      "signature": "(path: Path, sizes: tuple[str, ...], replaced: int)",
-     "doc": 138,
+     "doc": 165,
      "members": [
       {
        "name": "human_lines",
@@ -1338,19 +1338,19 @@
      "name": "complete",
      "kind": "function",
      "signature": "(*, printer: str, process: str, filament: tuple[str, ...] = (), out: Path = Path('presets'), profiles: tuple[str, ...] = ()) -> Completed",
-     "doc": 139
+     "doc": 166
     },
     {
      "name": "presets",
      "kind": "function",
      "signature": "(kind: Literal['machine', 'process', 'filament'], *, match: str = '', profiles: tuple[str, ...] = ()) -> Presets",
-     "doc": 140
+     "doc": 167
     },
     {
      "name": "thumbnails",
      "kind": "function",
      "signature": "(path: Path, *, image: Path, size: tuple[str, ...] = ()) -> Thumbnails",
-     "doc": 141
+     "doc": 168
     }
    ]
   }
