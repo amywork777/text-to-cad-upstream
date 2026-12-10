@@ -122,7 +122,8 @@ it('a result has a GLB\'s tools, Clip among them, and a cut never recolours it o
   // The tools any GLB has, Select first: Clip is the viewer's (`kit/tools/model-effects`), the cut the viewport's.
   const strip = Array.from(document.querySelectorAll('[data-cad-toolbar] button')).map(button => button.getAttribute('aria-label'));
   expect(strip[0]).toBe('Select');
-  expect(strip).toContain('Clip');
+  expect(strip).not.toContain('Clip');
+  expect(document.querySelector('[data-view-column-item="clip"]')).toBeTruthy();
   act(() => { fireEvent.click(screen.getByRole('button', { name: 'Clip' })); });
   act(() => { fireEvent.keyDown(screen.getByRole('slider', { name: 'Clip amount' }), { key: 'End' }); });
   // A cut discards; it never recolours. The colour bar stays the reading it was, and Study stays the sidebar's.

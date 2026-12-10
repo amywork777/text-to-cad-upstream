@@ -1,4 +1,4 @@
-import { english, useI18n } from "@cad/ui/i18n";
+import { english } from "@cad/ui/i18n";
 import { MousePointer2 } from "lucide-react";
 import { AnnotationToolbar, drawStripTool } from "../../../annotation/toolbar.jsx";
 import { MeasureIcon } from "../tools/measure/SceneMeasure.jsx";
@@ -8,9 +8,9 @@ import QuickEdit, { quickEditDocked } from "../tools/quick-edit/QuickEdit.jsx";
 import { TOOL_SHORTCUTS } from "../tools/toolShortcuts.js";
 import { FLAT_TOOL } from "./useFlatView.js";
 import ViewFrame from "./ViewFrame.jsx";
-import ZoomPill, { zoomViewControl } from "./ZoomControl.jsx";
+import ZoomPill from "./ZoomControl.jsx";
 import NavbarViewControls, { useNavbarViewControls } from "./NavbarViewControls.jsx";
-import { useDisplaySettings } from "./DisplaySettings.jsx";
+import DisplayColumn from "./DisplayColumn.jsx";
 
 /**
  * A FLAT view's frame — a picture on a canvas, head on (a board, a schematic, a drawing) — which is
@@ -23,7 +23,7 @@ import { useDisplaySettings } from "./DisplaySettings.jsx";
  * `usePreviewFrame.jsx`'s result, through `useFlatPreview.jsx`): its button after Display, in the navbar or at the strip's
  * end, and while it is up the frame's Preview chrome, view and cover, exactly a 3D view's.
  *
- * The panel, the strip at the view's centre, the measure, the loading cover and the card are the
+ * The panel, the strip at the view's centre, the measure and the loading cover are the
  * frame's, the same as a 3D view's: see `ViewFrame.jsx`. ⌘\ (Ctrl+\) shows and hides the panel,
  * and / opens it on its search (`useFlatHandover`'s `panelControl`, which the frame fills in).
  */
@@ -89,32 +89,28 @@ export function flatViewTools(tools, { colorScheme, shown, selectMenu = null, se
 export default function FlatViewFrame({ surface, containerRef, busy, children, file, mobile, compact, chromeHidden, failed = undefined, loading, loadingLabel,
   updating, updateStatus, tools, toolRow = null, panel = null, panelControl = null, toolStack, onToolStackChange, notice = null, quickEdit,
   alert, cardAlert, alertDismissal, shown, onReload, canvasRef = null, contextMenuItems = null, zoom = null, inspect = null, viewport = null,
-  viewGroups = null, onResetDisplay = null, preview = null }) {
-  const { t } = useI18n();
+  viewGroups = null, preview = null }) {
   // The picture catching up: said as every view says it (`ViewFrame.jsx`'s status). A flat view's update
   // has nothing of its own to retry: one that fails is the card's, whose Retry reloads the file.
   const status = { update: updating ? updateStatus : null };
   // The view's settings are Display's (`DisplaySettings.jsx`): the navbar's button and its card, docked at the view's
   // right edge, the same on a desktop and a phone. With no navbar Display ends the strip (a row of a phone's More, with
   // the zoom). The corner holds the zoom alone, the same whether the picture is drawn flat or in 3D (a phone's none).
-  const inNavbar = useNavbarViewControls() && Boolean(viewGroups);
-  const previewing = Boolean(preview?.previewing);
-  const display = useDisplaySettings({ groups: shown && viewGroups ? viewGroups : [], onReset: onResetDisplay, closeKey: file, closed: previewing });
+  const inNavbar = useNavbarViewControls();
   // Preview, where the view offers it, after Display: the navbar's, or the strip's last (a phone's More's last row).
   const previewOffered = Boolean(preview?.offered);
-  const stripViews = inNavbar ? [] : [display.stripView, ...(mobile && zoom && shown ? [zoomViewControl(zoom, { t })] : []),
-    ...(previewOffered ? [preview.stripView] : [])].filter(Boolean);
+  const stripViews = !inNavbar && previewOffered ? [preview.stripView] : [];
   const navbarNode = shown && inNavbar ? <NavbarViewControls>
-    {display.navbarButton}
     {previewOffered ? preview.navbarButton : null}
   </NavbarViewControls> : null;
   const cornerNode = shown && zoom ? <ZoomPill zoom={zoom} /> : null;
+  const columnNode = shown && viewGroups?.length ? <DisplayColumn groups={viewGroups} mobile={mobile} /> : null;
   return (
     <ViewFrame rootRef={preview?.rootRef ?? null} surface={surface} viewport={viewport} canvasBoxRef={containerRef} busy={busy} file={file} mobile={mobile} compact={compact} chromeHidden={chromeHidden} failed={failed}
       selecting={!preview?.previewing && (!tools.length || tools.some(tool => tool.id === FLAT_TOOL.SELECT && tool.active))} inspect={inspect} {...preview?.frame}
       tools={tools} views={stripViews} toolRow={toolRow} status={status}
       panel={panel?.tabs.length ? panel : null} panelControl={panelControl} layout={toolStack} onLayoutChange={onToolStackChange}
-      corner={cornerNode} navbar={navbarNode} card={display.card} notice={notice}
+      corner={cornerNode} navbar={navbarNode} column={columnNode} notice={notice}
       quickEdit={quickEdit ? <QuickEdit key={file} className="self-stretch" hidden={chromeHidden} docked={quickEditDocked(mobile)} {...quickEdit} /> : null}
       contextMenu={canvasRef && contextMenuItems ? { viewport: { hostRef: containerRef, canvasRef }, items: contextMenuItems } : null}
       loading={{ opening: loading && !alert, progress: { label: loadingLabel } }}

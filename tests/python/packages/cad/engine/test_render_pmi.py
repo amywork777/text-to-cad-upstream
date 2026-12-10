@@ -650,7 +650,7 @@ class PmiStillTest(unittest.TestCase):
         scene = self.held.scenes[False]
         # Down its camera, cut by its section (the Clip's), its PMI alone, the flag note where the view places it.
         self.assert_near(list(scene.camera["direction"]), [0, -1, 0])
-        self.assertEqual(scene.display["clip"], {"enabled": True, "axis": "y", "at": 0.0, "invert": True})
+        self.assertEqual(scene.display["clip"], {"enabled": True, "axis": "y", "at": 0.0, "invert": True, "partColors": True})
         drawn_ids = {entry["id"]: made for entry, made in scene.pmi_drawn}
         self.assertEqual(sorted(drawn_ids), ["hole-from-left", "hole-profile", "mask"])
         self.assert_near(drawn_ids["mask"]["label"], [10, 4, 10])
@@ -700,7 +700,7 @@ class PmiStillTest(unittest.TestCase):
         scene = held.scenes[False]
         self.assertEqual((report["view"], report["pmi"]), ("A-A", 3))
         self.assert_near(list(scene.camera["direction"]), [1, 0, 0])
-        self.assertEqual(scene.display["clip"], {"enabled": True, "axis": "x", "at": 100.0, "invert": False})
+        self.assertEqual(scene.display["clip"], {"enabled": True, "axis": "x", "at": 100.0, "invert": False, "partColors": True})
         self.assertGreater(float(scene.pmi_points[:, 0].min()), 0, "its callouts at the plate it is seen from")
 
     def test_asking_for_pmi_on_moved_parts_is_refused_before_anything_renders(self) -> None:

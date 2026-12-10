@@ -607,15 +607,12 @@ it("never disagrees with the toolbar while a sketch is open: every tool of every
 
 it("opens a model effect's row under the toolbar when the search runs it, for a tool with nothing to take in hand", async () => {
   const user = userEvent.setup();
-  // Section View and Exploded View come from the strip as popovers, with no onSelect.
-  const popover = vi.fn(({ open }: { open: boolean }) => (open ? <div role="dialog" aria-label="Clip row" /> : null));
-  const clip = { id: 'clip', label: 'Clip', icon: <svg />, disabled: false, popover };
+  const onOpen = vi.fn();
+  const clip = { id: 'clip', label: 'Clip', icon: <svg />, disabled: false, row: <p>Clip controls</p>, onOpen };
   openSearch({}, { tools: [tool('select', 'Select'), tool('measure', 'Measure'), clip] });
   await user.keyboard('section{Enter}');
-  expect(screen.getByRole('dialog', { name: 'Clip row' })).toBeTruthy();
-  const asked = popover.mock.calls.at(-1)![0] as unknown as { open: boolean; anchor: { current: Element } };
-  expect(asked.open).toBe(true);
-  expect(asked.anchor.current.contains(screen.getByRole('toolbar'))).toBe(true);
+  expect(screen.getByRole('dialog', { name: 'Clip' }).textContent).toBe('Clip controls');
+  expect(onOpen).toHaveBeenCalledOnce();
 });
 
 it("holds every custom feature in one Custom flyout, the project's own first, each opening its dialog", async () => {

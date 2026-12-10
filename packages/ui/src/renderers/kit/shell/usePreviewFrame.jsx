@@ -11,7 +11,7 @@ import { useControlUsage } from "../../../usage/controls.js";
 import { useStripButtonClass } from "../tools/FloatingToolBar.js";
 import { backdropScheme, relativeLuminance, usePreviewIdle } from "../tools/PreviewChrome.jsx";
 import { PreviewIcon } from "./PreviewIcon.jsx";
-import { DisplayIcon } from "./DisplaySettings.jsx";
+import { DisplayIcon } from "./DisplayColumn.jsx";
 import { NAVBAR_VIEW_PLACE } from "./NavbarViewControls.jsx";
 import PreviewSettings from "./PreviewSettings.jsx";
 import { previewCoverStep } from "./previewCover.js";
@@ -49,8 +49,8 @@ function ViewControl({ label, disabled = false, tooltipSide = "top", onClick, ch
  *   (`previewCover.js`) — unless the view is `moving` (Orbit, a routine playing), which has nothing to wait for — or
  *   at most a few seconds. Then it fades from the finished picture. Leaving needs none.
  * - **The host's navbar** steps aside while Preview is up (`fileView.onPreviewChange`).
- * - **Preview's bar and panel** (`PreviewChrome`'s props): the file's name, Display (a toggle, in Display's cube,
- *   `DisplayIcon`, at its size: how the picture is looked at, in Preview as outside it; the panel Orbit and its speed,
+ * - **Preview's bar and panel** (`PreviewChrome`'s props): the file's name, Settings (a toggle, in the cube,
+ *   `DisplayIcon`, at its size: how the picture is looked at; the panel Orbit and its speed,
  *   then `render`, Render's own settings) and Exit preview, in the backdrop's ink, gone while the pointer rests
  *   (`usePreviewIdle` over `hostElement`).
  * - **Preview's view**, the frame's underlay: `View` (`PreviewView.jsx`, or a view's own around it) mounted while
@@ -82,7 +82,7 @@ function ViewControl({ label, disabled = false, tooltipSide = "top", onClick, ch
  * @param {boolean} options.mobile
  */
 export function usePreviewFrame({ previewing, setPreviewing, modelKey, fileView, hostElement, stageColor, viewportScheme, View, view, desired,
-  sceneScaleMode, viewRef, moving, orbit, onOrbitChange, orbitSpeed, onOrbitSpeedChange, render, disabled, mobile }) {
+  sceneScaleMode, viewRef, moving, orbit, onOrbitChange, orbitSpeed, onOrbitSpeedChange, render, groups = null, disabled, mobile }) {
   const { t } = useI18n();
   const controls = useControlUsage();
   // Preview's settings panel: closed as Preview opens, until its button brings it out.
@@ -180,7 +180,7 @@ export function usePreviewFrame({ previewing, setPreviewing, modelKey, fileView,
     </>,
     panel: <PreviewSettings orbit={orbit} onOrbitChange={onOrbitChange}
       speed={orbitSpeed || 1} onSpeedChange={onOrbitSpeedChange}
-      onClose={() => setPanelOpen(false)} render={render} /> };
+      onClose={() => setPanelOpen(false)} render={render} groups={groups} /> };
   // Preview: a view of its own over the editor's, mounted while it is open.
   const underlay = previewing && view ? <div className="pointer-events-auto absolute inset-0 z-[1]" data-preview-view="">
     <View view={view} desired={desired} modelKey={modelKey}

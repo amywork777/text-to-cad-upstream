@@ -30,7 +30,7 @@ not documents, and a different job.
 
 ## Setup
 
-Written for `cad==0.11.22`. Before first use in a chat, run `cad --version`. If it fails, or `cad` is missing or older
+Written for `cad==0.11.24`. Before first use in a chat, run `cad --version`. If it fails, or `cad` is missing or older
 than 0.11.12, run `uv tool install --force cad`. If it is older than the release this skill was written for, run
 `cad update`.
 
@@ -260,8 +260,8 @@ drawing too, and writes its PDF with a list of everything it leaves unstated.
 
 Every change is steps 5 and 6 again: run the script, read what it prints (`incomplete:`, `redundant:`,
 `requirements:`, `interface:` and any refusal) before the PDF, then read the PDF itself. The sheet keeps
-annotation clear of annotation and of the views it knows about, but only the PDF shows text on line work:
-fix the script, rerun, and read both again.
+annotation clear of other annotation and warns when text or a dimension line crosses a drawn edge.
+Read the PDF to check leaders and the appearance of the entire sheet. Fix the script, rerun, and read both again.
 
 ## Assemblies
 
