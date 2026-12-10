@@ -59,6 +59,23 @@ class ProjectFiles(unittest.TestCase):
                 self.tracer._inside(path)
         self.assertEqual(resolved.call_count, 0)
 
+class LoftConsumption(unittest.TestCase):
+    def test_every_station_is_consumed_for_lists_and_tuples(self):
+        from types import SimpleNamespace
+        from cad.edit import tracer
+
+        sketches = [SimpleNamespace(plane="Top", offset=0) for _ in range(4)]
+        profiles = [SimpleNamespace(_cadgen_sketch=s) for s in sketches[:3]]
+        entries = {("part.py", i): {"sketch": s, "function": "part"}
+                   for i, s in enumerate(sketches)}
+        for sequence in (list, tuple):
+            with self.subTest(sequence=sequence), mock.patch.object(tracer, "SKETCHES", entries), mock.patch.object(
+                tracer, "_sketch_view", side_effect=lambda *args: {}
+            ):
+                step = {"op": "loft", "index": 0, "args": [("sections", sequence(profiles))]}
+                views = tracer._sketches([step], [{"key": "loft", "steps": [0]}])
+                self.assertEqual([v["consumed"] for v in views], ["loft", "loft", "loft", None])
+
 
 if __name__ == "__main__":
     unittest.main()
