@@ -12,7 +12,8 @@ import ToolStack from "../tools/ToolStack.jsx";
 import PreviewPlaybar from "../tools/playbar/PreviewPlaybar.jsx";
 import AnimationSection, { JointsMotionContext } from "../tools/playbar/AnimationSection.jsx";
 import NavbarViewControls, { useNavbarViewControls } from "./NavbarViewControls.jsx";
-import { useDisplaySettings, viewGroups3d } from "./DisplaySettings.jsx";
+import DisplayColumn, { viewGroups3d } from "./DisplayColumn.jsx";
+import { useDisplaySettings, studioDisplayGroups } from "./DisplaySettings.jsx";
 import { DISPLAY_DEFAULTS } from "../view-settings/viewerDisplaySettings.js";
 import { animationControlsHaveContent } from "../tools/playbar/AnimationTimeControl.js";
 import QuickEdit, { quickEditDocked } from "../tools/quick-edit/QuickEdit.jsx";
@@ -39,8 +40,8 @@ const DOUBLE_PRESS_MS = 600;
  * it — its viewport (`ShellViewport`) as the canvas, Preview's frame (`usePreviewFrame.jsx`: Preview's view over it,
  * its cover, its bar and its button), for a file with routines its panel's Animation tab
  * (`AnimationSection.jsx`; no playbar under the model), the
- * tool stack, and Preview's own chrome (its playbar among it); its corner is the viewport's cube alone (the view's
- * settings are Display's, in the navbar beside Preview). The same
+ * tool stack, and Preview's own chrome (its playbar among it); its corner is the viewport's axis balls or cube, and
+ * at mid-right the display column (`DisplayColumn.jsx`: Style, Projection, then the model's effects). The same
  * structure, classes and data attributes for every renderer: hosts, stylesheets and tests key on
  * them. The toolbar is for using tools, the sidebar for reading the file: a tool's own controls are
  * panels in the tool stack, shown by the tool they belong to; what there is to read of the file (a
@@ -64,13 +65,15 @@ const DOUBLE_PRESS_MS = 600;
  *     mountRef: object, viewerReadyTick: number, commitScene: () => boolean }) => import("react").ReactNode) }} props
  *   `tools`: left to right, from `shell.tools`; an EMPTY list draws no strip at all, which is what
  *   a file whose viewport only orbits, pans and zooms hands over. A tool the
- *   file cannot offer is left out, never handed over disabled.
+ *   file cannot offer is left out, never handed over disabled. The model's effects (`group: "model"`,
+ *   `model-effects/ModelTools.jsx`) stand in the display column, under Style and Projection, each with its row.
  *   `toolPanels`: the tool stack's panels, top to bottom — each a `ToolPanel`
  *   (`kit/tools/ToolPanel.jsx`), shown or `hidden` by the renderer as its tools say: the
  *   effects a person keeps. The stack is one column under the strip, gone in preview. The
  *   shell's own tool's panel leads it: Annotate's.
  *   `subToolbar`: the renderer's tool in hand's own row under the strip (`kit/tools/SubToolbar.jsx`:
- *   the active tool); the shell's own tool's row (Annotate's) takes its place while it is up.
+ *   the active tool); the shell's own tool's row (Annotate's) takes its place while it is up. A model effect's row is
+ *   its own, beside its button in the display column.
  *   `sidebar`: the file's structure, in order — each a `ToolPanel`, drawn as a tab of the panel
  *   (`FlatPanel.jsx`): a tree, links, metadata, first.
  *   `fileSections`: the file's own settings — each a `ToolPanel`, drawn as a tab of the panel after the structure's:
@@ -161,6 +164,8 @@ const DOUBLE_PRESS_MS = 600;
  *   `quickEditAsked`: for a renderer with a button of its own to ask for Quick Edit (the workspace's Ask). `true`:
  *   it carries what is picked or drawn, and with nothing picked takes the file as a whole; `false`: the bar stays,
  *   empty of the picks (a command's) until asked; null (the default): it follows what it would carry (`references`).
+ *   `displayGroups`: renderer-specific appearance menus in the display column before Projection (GSL's Detail).
+ *   Preview shows the same choices as settings rows after Orbit.
  */
 // The update status with nothing to say (`ViewUpdateStatus`'s).
 const NO_UPDATE = Object.freeze({ pending: false, error: null });
@@ -171,11 +176,14 @@ export default function RendererShell({ shell, tools, toolPanels = null, subTool
   frameProvider = null, iconSprite = null, onCanvasPointerDown = null, onSelectPress = null, onSelectHover = null, selectsAnnotations = true, boxSelect = null, inkTouches = null,
   doubleClickFits = true, zoomToSelection = null, inspect = null, promptNotes = null,
   alertBody = null, alertStartsDismissed = false, ribbon = null, leftDock = null, bottomDock = null, dialogPlace = null, dialogOpen = false,
-  layoutControl = null, quickEditAsked = null, notice = null }) {
+  layoutControl = null, quickEditAsked = null, notice = null, displayGroups = null }) {
   const { t } = useI18n();
   const frame = shell.frame;
   // What a tool's letter takes up (`useRendererShell`'s `onKey`): the strip as drawn now.
   frame.toolKeys.current = tools;
+  // The strip holds the tools that pick, draw and measure; the model's effects stand in the display column.
+  const stripTools = tools.filter(tool => tool.group !== "model");
+  const columnTools = tools.filter(tool => tool.group === "model");
   const mobile = useViewerMobile();
   const { view, resolvedScene, viewerLoading, scene } = frame;
   // The one presentation state: every gate — the viewport's, the renderer's — reads it.
@@ -256,12 +264,11 @@ export default function RendererShell({ shell, tools, toolPanels = null, subTool
   // The person's navigation, the host's (`ViewerHost.navigationGizmo`): the corner's axis balls, or the view cube.
   const navigation = useContext(ViewerHostContext)?.navigationGizmo ?? null;
   const gizmo = normalizeNavigationGizmo(navigation?.value);
-  // The view's settings as Display's card draws them (`DisplaySettings.jsx`).
-  const viewGroups = viewGroups3d({ mode: frame.displayMode, projection: frame.projection, navigation, grid: frame.grid,
-    background: frame.background, defaults: frame.grid?.global ? { ...DISPLAY_DEFAULTS, grid: undefined } : DISPLAY_DEFAULTS, t, used: controls.used })
-    // The renderer's own switches on what it draws of the file (an FEA result's loads and fixtures, a CAM job's rapids and stock).
-    .concat((frame.displayGates || []).map(gate => ({ id: `gate-${gate.id}`, label: gate.label, toggle: true, value: gate.checked,
-      data: "data-display-gate", onChange: gate.onChange })));
+  // The picture's appearance comes first (Detail for a field, Style for a mesh), followed by Projection: the display
+  // column's (`DisplayColumn.jsx`).
+  const ownGroups = displayGroups || [];
+  const viewGroups = [...ownGroups.map(group => ({ ...group, kind: "menu" })),
+    ...viewGroups3d({ mode: frame.displayMode, projection: frame.projection, t })];
   // Preview's frame (`usePreviewFrame.jsx`): its cover, entering and leaving it, the host's navbar stepping aside, its
   // bar and settings panel, its view over the editor's (`PreviewView.jsx`) and its button. What moves its picture on
   // purpose is its Orbit, or its routine playing.
@@ -269,7 +276,7 @@ export default function RendererShell({ shell, tools, toolPanels = null, subTool
     stageColor: frame.stageColor, viewportScheme: frame.viewport.scheme, View: PreviewView, view: previewView, desired: frame.previewDesiredScene,
     sceneScaleMode: frame.sceneScaleMode, viewRef: frame.previewViewRef, moving: shell.orbiting || previewView?.animation?.playing === true,
     orbit: orbitPlaying, onOrbitChange: shell.setOrbiting, orbitSpeed: frame.previewOrbitSpeed, onOrbitSpeedChange: frame.setPreviewOrbitSpeed,
-    render: frame.previewSettings, disabled: shell.idle, mobile });
+    render: frame.previewSettings, groups: ownGroups, disabled: shell.idle, mobile });
   const previewIdle = previewFrame.idle, previewScheme = previewFrame.scheme;
   // The drawing tools' sub-toolbar, one row under the strip while Draw is the tool: what it draws with, what the next mark
   // looks like, and Undo, Redo and Clear (`annotation/toolbar.jsx`). The annotation itself has no
@@ -373,12 +380,16 @@ export default function RendererShell({ shell, tools, toolPanels = null, subTool
   const quickEdit = references ? <QuickEdit key={frame.modelKey} className="self-stretch" hidden={chromeHidden} docked={quickEditDocked(mobile)}
     resource={frame.resource} references={references} chips={referenceChips} nameReference={nameReference} annotation={annotation} requests={requests} prompt={frame.quickEditPrompt}
     notes={promptNotes} asked={quickEditAsked} onCopy={copyAction} onEscape={frame.escape} onClear={clearQuickEdit} disabled={viewerLoading || !scene} /> : null;
-  // The view's own controls: **Display** (`DisplaySettings.jsx`: its button, and its card docked at the view's right edge)
-  // and **Preview**, a play triangle, in that order: the file's navbar's right end, a phone's too; in a host's inline card
-  // (no navbar) the strip's end, and on a phone rows of its More with the zoom. The picture's corner is the cube alone.
+  // **Preview**, a play triangle: the file's navbar's right end, a phone's too. How the picture is drawn is the display
+  // column's, at the right midpoint at both scales. Where there is no navbar (Studio's views, `chrome: "bare"`) Preview
+  // ends the strip instead, and Studio's Display card (`DisplaySettings.jsx`) holds what a navbar's Settings would — the
+  // Background, Navigation and Show grid — with the renderer's own switches (an FEA result's loads, a CAM job's rapids),
+  // which stand in it wherever it is.
   const inNavbar = useNavbarViewControls();
   const viewControls = shell.previewable && !previewing;
-  const display = useDisplaySettings({ groups: viewControls ? viewGroups : [], onReset: frame.resetDisplay, disabled: shell.idle,
+  const displayGroupsStudio = viewControls ? studioDisplayGroups({ navbar: inNavbar, navigation, grid: frame.grid, background: frame.background,
+    gates: frame.displayGates, defaults: frame.grid?.global ? { ...DISPLAY_DEFAULTS, grid: undefined } : DISPLAY_DEFAULTS, t, used: controls.used }) : [];
+  const display = useDisplaySettings({ groups: displayGroupsStudio, onReset: frame.resetDisplay, disabled: shell.idle,
     closeKey: frame.modelKey, closed: previewing });
   const viewSettings = viewControls && inNavbar ? <NavbarViewControls>
     {display.navbarButton}
@@ -386,7 +397,8 @@ export default function RendererShell({ shell, tools, toolPanels = null, subTool
   </NavbarViewControls> : null;
   // The renderer's layout (`layoutControl`: edit mode's switch) stays on the strip, leading the view's own controls.
   const views = viewControls ? [...(layoutControl ? [layoutControl] : []),
-    ...(inNavbar ? [] : [display.stripView, ...(mobile ? [zoomViewControl(zoom, { t, disabled: shell.idle })] : []), previewFrame.stripView])] : [];
+    ...(inNavbar ? [] : [display.stripView, ...(mobile ? [zoomViewControl(zoom, { t, disabled: shell.idle })] : []), previewFrame.stripView])].filter(Boolean) : [];
+  const column = <DisplayColumn groups={viewControls ? viewGroups : []} tools={columnTools} mobile={mobile} disabled={shell.idle} />;
   // Under Select a press on the canvas picks, front to back: the renderer's own overlays (a
   // measurement), then the annotation's mark (and the marks drawn with it), then a part. Shift adds or
   // takes away; a press that picks one kind lets go of the others, unless Shift keeps them.
@@ -438,11 +450,12 @@ export default function RendererShell({ shell, tools, toolPanels = null, subTool
       inspect={inspect}
       stageColor={frame.stageColor} viewport={frame.viewport} file={frame.modelKey} mobile={mobile} compact={compact} chromeHidden={chromeHidden} failed={failed} {...previewFrame.frame}
       preview={{ ...previewFrame.frame.preview, top: workspace.top }} overlays={<>{workspace.layer}{previewFrame.frame.overlays}</>}
-      tools={tools} views={views} toolRow={toolRow} status={updateStatus}
+      tools={stripTools} views={views} toolRow={toolRow} status={updateStatus}
       toolStack={<ToolStack hidden={previewing} layout={frame.toolStack} onLayoutChange={frame.changeToolStack}>{toolPanels}</ToolStack>}
       panel={panel} panelControl={frame.panelControl} layout={frame.toolStack} onLayoutChange={frame.changeToolStack}
       // The host's notice (`view.notice`), the renderer's own under it (`notice`), and Quick Edit under them.
-      notice={view.notice || notice ? <div className="flex flex-col gap-2">{view.notice}{notice}</div> : null} quickEdit={quickEdit} navbar={viewSettings} card={display.card}
+      notice={view.notice || notice ? <div className="flex flex-col gap-2">{view.notice}{notice}</div> : null} quickEdit={quickEdit} navbar={viewSettings}
+      column={column} card={display.card}
       // A file with routines: in the tools view, its Animation tab (above), no playbar; in Preview, Preview's
       // playbar, its own routine.
       bottomCentre={<>
@@ -483,8 +496,8 @@ export default function RendererShell({ shell, tools, toolPanels = null, subTool
             // Under Preview the editor draws nothing; it draws what it owes as Preview goes.
             suspended={previewing}
             isLoading={viewerLoading}
-            // The corner's control, the axis balls or the cube: none in a compact view, after a failure or on a phone.
-            viewCube={!compact && !failed && !mobile}
+            // The corner's control, the axis balls or the cube: hidden on phones, in compact views and after a failure.
+            viewCube={!mobile && !compact && !failed}
             navigationGizmo={gizmo}
             viewUpdate={frame.viewUpdate}
             loadingPresentation={frame.loading}

@@ -184,7 +184,7 @@ test('PMI is drawn on the model and stays legible as the camera moves; a pick li
   await page.waitForFunction(() => [...document.querySelectorAll('[data-pmi-label]')].map(element => element.dataset.pmiLabel).join() === 'hole-diameter,hole-position,hole-profile,mask'
     && window.__cadStage().cut === 1);
   const seen = await read();
-  assert.deepEqual(seen.state.display.clip, { enabled: true, axis: 'y', at: 30, invert: true, partColors: true });
+  assert.deepEqual(seen.state.display.clip, { enabled: true, axis: 'y', at: 30, invert: true, partColors: false });
   assert.equal(seen.cut, 1);
   const toEye = unit(seen.camera.position.map((value, axis) => value - seen.camera.target[axis]));
   assert.ok(Math.hypot(toEye[0], toEye[1] + 1, toEye[2]) < 1e-6, `seen from the front: ${toEye}`);

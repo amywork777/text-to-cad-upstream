@@ -81,4 +81,7 @@ export default {
   "studio.working": "Studio is changing this part…",
   "studio.workingLabel": "The agent is working on this project",
   "studio.quickEditDescribe": "Describe a change, sent to this chat…",
+  // Studio's Display card (`kit/shell/DisplaySettings.jsx`): its button's name and its close button.
+  "display.label": "Display",
+  "display.close": "Close display settings",
 };

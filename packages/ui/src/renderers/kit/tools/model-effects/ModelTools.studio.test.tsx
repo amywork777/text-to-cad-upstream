@@ -14,7 +14,7 @@ function Strip({ store, icons = null }: { store: ReturnType<typeof createViewSet
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const tools = useModelTools({ view: snapshot.scene.view, features: { settings: ['exploded', 'clip'] }, store,
     mesh: { bounds: { min: [0, 0, 0], max: [10, 10, 10] } }, disabled: false, icons });
-  return <><div data-testid="model">model</div>{tools.tools.map(tool => <button key={tool.id} type="button" aria-label={tool.label}>{tool.icon}</button>)}</>;
+  return <><div data-testid="model">model</div>{tools.map(tool => <button key={tool.id} type="button" aria-label={tool.label}>{tool.icon}</button>)}</>;
 }
 
 it('keeps the kit\'s glyphs on its tiles, and hands the icons a renderer gives it to the ribbon', () => {
@@ -28,7 +28,11 @@ it('keeps the kit\'s glyphs on its tiles, and hands the icons a renderer gives i
   expect([glyph('Explode'), glyph('Clip')]).toEqual(['kit', 'kit']);
   const ribbonIcons = (handed: typeof icons | null) => renderHook(() => useModelTools({ view: store.getSnapshot().scene.view, features: { settings: ['exploded', 'clip'] },
     store, mesh: { bounds: { min: [0, 0, 0], max: [10, 10, 10] } }, disabled: false, icons: handed }))
-    .result.current.tools.map((tool: { ribbonIcon: React.ReactElement | null }) => tool.ribbonIcon?.props['data-testid'] ?? null);
-  expect(ribbonIcons(icons)).toEqual(['cad-exploded', 'cad-section']);
+    .result.current.map((tool: { ribbonIcon: React.ReactElement | null }) => tool.ribbonIcon?.props['data-testid'] ?? null);
+  expect(ribbonIcons(icons)).toEqual(['cad-section', 'cad-exploded']);
   expect(ribbonIcons(null)).toEqual([null, null]);
+  // The ribbon opens each one's row in a popover of its own (`popover`), as the display column does beside its button.
+  const popovers = renderHook(() => useModelTools({ view: store.getSnapshot().scene.view, features: { settings: ['exploded', 'clip'] },
+    store, mesh: { bounds: { min: [0, 0, 0], max: [10, 10, 10] } }, disabled: false })).result.current.map((tool: { popover?: unknown }) => typeof tool.popover);
+  expect(popovers).toEqual(['function', 'function']);
 });

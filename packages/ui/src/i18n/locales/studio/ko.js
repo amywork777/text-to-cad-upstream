@@ -74,4 +74,7 @@ export default {
   "studio.working": "Studio가 이 부품을 변경하는 중…",
   "studio.workingLabel": "에이전트가 이 프로젝트에서 작업 중입니다",
   "studio.quickEditDescribe": "변경 사항 입력 (이 채팅으로 전송)…",
+  // Studio's Display card (`kit/shell/DisplaySettings.jsx`): its button's name and its close button.
+  "display.label": "표시",
+  "display.close": "표시 설정 닫기",
 };

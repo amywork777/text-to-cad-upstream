@@ -1,7 +1,7 @@
 # Jake's files that studio-base changes or removes (AGENTS.md, On studio-base). Checked by
 # scripts/studio-jake-edits.sh; add a line only on purpose, and take one off when its change
 # moves into Studio's own files or lands in Jake's repository.
-# Jake base: 93bdb1a43b705e9964408848d7f11b94f421b433
+# Jake base: db6caea19ad699820ad81d9043a0e692d179a7a3
 .github/workflows/test.yml
 .muse-plugin/plugin.json
 AGENTS.md
@@ -23,7 +23,6 @@ apps/mcp/src/host/shell.test.ts
 apps/mcp/src/host/shell.ts
 apps/mcp/src/main.tsx
 apps/mcp/src/shell.ts
-apps/web/README.md
 docs/contributing/adding-an-integration.md
 docs/contributing/testing.md
 models/assemblies/.gitignore
@@ -144,7 +143,6 @@ packages/ui/README.md
 packages/ui/docs/annotation.md
 packages/ui/docs/cad-renderer.md
 packages/ui/docs/file-viewer.md
-packages/ui/docs/render-mode.md
 packages/ui/docs/viewer-host.md
 packages/ui/docs/viewer-ux.md
 packages/ui/package.json
@@ -163,6 +161,7 @@ packages/ui/src/export/formats.ts
 packages/ui/src/file-viewer/FileViewer.test.tsx
 packages/ui/src/file-viewer/FileViewer.tsx
 packages/ui/src/file-viewer/navbarSlots.js
+packages/ui/src/file-viewer/navigation/SettingsDialog.test.tsx
 packages/ui/src/file-viewer/navigation/ViewerNavbar.jsx
 packages/ui/src/file-viewer/types.ts
 packages/ui/src/host/types.ts
@@ -201,7 +200,6 @@ packages/ui/src/renderers/kit/inspector/FileSheet.js
 packages/ui/src/renderers/kit/inspector/SceneTreeSection.jsx
 packages/ui/src/renderers/kit/inspector/SliderField.jsx
 packages/ui/src/renderers/kit/inspector/referenceRows.jsx
-packages/ui/src/renderers/kit/shell/DisplaySettings.jsx
 packages/ui/src/renderers/kit/shell/FlatPanel.jsx
 packages/ui/src/renderers/kit/shell/FlatPanel.test.tsx
 packages/ui/src/renderers/kit/shell/FlatViewFrame.jsx

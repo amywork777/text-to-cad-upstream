@@ -4,21 +4,22 @@ import { ToolbarButton } from "@cad/ui/primitives/toolbar-button";
 import { useI18n, english } from "@cad/ui/i18n";
 import { VIEWPORT_BACKGROUNDS } from "@cad/core/lib/viewportTheme.js";
 import { useViewerMobile } from "../../../file-viewer/responsive.js";
-import { AxisBallsIcon, OrthographicProjectionIcon, PerspectiveProjectionIcon, ViewCubeIcon } from "../camera/ProjectionModeIcons.js";
 import { NAVIGATION_GIZMOS, normalizeNavigationGizmo } from "../camera/navigationGizmo.js";
 import { SettingsCard } from "../view-settings/SettingsCard.jsx";
 import { useStripButtonClass } from "../tools/stripTouch.js";
 import { NAVBAR_VIEW_BUTTON_CLASS } from "./NavbarViewControls.jsx";
+import { DisplayIcon } from "./DisplayColumn.jsx";
 
 /**
- * The view's **Display** (`docs/viewer-ux.md`, "The Display card"): how the picture is looked at, one card for every
- * kind of file, opened by the navbar's Display button (the plain cube, left of Preview). Its rows are the view's groups, in two
- * sections and ONE hairline between them: the file's own, kept with its view (a board's **Side** and **Mode**, then
- * **Projection** where the view has one, then **Style**, the display mode or a board's preset), and the person's, the same
- * in every file and every CAD view, kept in their settings (the **Background**, a 3D view's **Navigation** and **Show
- * grid**). A drawing's or a schematic's is its Background alone. **Reset** puts the file's own settings back to what a
- * file opened for the first time gets, never the person's: the Background, the Navigation and, where the host keeps it,
- * the grid. It stays open while the person works in the view; its X, its button, Escape, another file and Preview close it.
+ * Studio's **Display** card (Studio's file, kept from before Jake's display column, #1058): what a host with no navbar
+ * cannot reach in a navbar's Settings, and the renderer's own switches. How the picture is drawn (Style, Projection,
+ * the model's effects) is the display column's (`DisplayColumn.jsx`) in every host. The card's rows, in two sections
+ * and ONE hairline between them: the file's own (a renderer's switches: an FEA result's loads and fixtures, a CAM
+ * job's rapids and stock), then the person's, the same in every file and every CAD view, kept in their settings (the
+ * **Background**, a 3D view's **Navigation** and **Show grid**) where there is no navbar to hold Settings. **Reset**
+ * puts the file's own grid back where the grid is not the person's. It stays open while the person works in the view;
+ * its X, its button, Escape, another file and Preview close it. Its button is the strip's tile where there is no navbar
+ * (`stripView`), the navbar's otherwise (`navbarButton`), and there only for a renderer's switches.
  *
  * A group is `{ id, label, value, options, onChange, data, reset? }` (a choice: `options` `{ value, label, Icon?,
  * disabled? }`, `data` the attribute each option carries) or `{ id, label, value, onChange, toggle: true, reset? }` (a
@@ -26,29 +27,35 @@ import { NAVBAR_VIEW_BUTTON_CLASS } from "./NavbarViewControls.jsx";
  * (`usage/controls.js`) is the group's `onChange`'s.
  */
 
+// Display's Navigation (Jake's ProjectionModeIcons.js had them until #1058), at the same 1.45 stroke as the projections: the axis balls (three stems out of a centre, a ball
+// at each end, in the faint shell they sit in) and the view cube (the cube, a face of it marked, as one is picked).
+function AxisBallsIcon({ className, strokeWidth = 1.45 }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth={strokeWidth} strokeOpacity="0.45" />
+      <path d="M12 12V6.4M12 12l4.9 2.8M12 12l-4.9 2.8" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" />
+      <circle cx="12" cy="5.6" r="2" fill="currentColor" />
+      <circle cx="17.6" cy="15.2" r="2" fill="currentColor" />
+      <circle cx="6.4" cy="15.2" r="2" fill="currentColor" />
+    </svg>
+  );
+}
+
+function ViewCubeIcon({ className, strokeWidth = 1.45 }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+      <path d="M12 3.5 20 8v8l-8 4.5L4 16V8l8-4.5Z" stroke="currentColor" strokeWidth={strokeWidth} strokeLinejoin="round" />
+      <path d="M4 8l8 4.5L20 8M12 12.5v8" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M12 12.5 20 8v8l-8 4.5Z" fill="currentColor" fillOpacity="0.35" />
+    </svg>
+  );
+}
+
 // The Background's icons, the app menu's Theme's own: the screen, the sun and the moon.
 const BACKGROUND_ICONS = Object.freeze({ system: Monitor, light: Sun, dark: Moon });
 // Which section each group stands in: the file's own (kept with its view, in this tab), then the person's, the same in
 // every file and every CAD view (kept in their settings): the Background, the Navigation and Show grid, in that order.
 const PERSON_GROUPS = Object.freeze(["background", "navigation", "grid"]);
-
-/** A 3D view's (or a board's) display modes, as **Style**. `mode`: `{ value, options, onChange }`; `reset`: its default. */
-export function displayGroup(mode, t = english, reset = undefined) {
-  if (!mode?.options?.length) return null;
-  return { id: "display", label: t("display.style"), value: mode.value, data: "data-display-mode-option", reset,
-    options: mode.options.map(({ value, label, Icon, disabled }) => ({ value, label: label ?? t(`mode.${value}`), Icon, disabled: disabled === true })),
-    onChange: value => { if (value !== mode.value) mode.onChange(value); } };
-}
-
-/** The camera's projection: Orthographic (the default) first, then Perspective, each with its icon. */
-export function projectionGroup(projection, t = english, reset = undefined) {
-  if (!projection) return null;
-  const value = projection.value === "perspective" ? "perspective" : "orthographic";
-  return { id: "projection", label: t("projection.label"), value, data: "data-display-projection", reset,
-    options: [{ value: "orthographic", label: t("projection.orthographic"), Icon: OrthographicProjectionIcon },
-      { value: "perspective", label: t("projection.perspective"), Icon: PerspectiveProjectionIcon }],
-    onChange: next => { if (next !== value) projection.onChange(next); } };
-}
 
 /**
  * A 3D view's **Navigation**: the control its corner turns the camera with, Studio’s view cube (the default) or the axis
@@ -79,13 +86,16 @@ export function backgroundGroup(background, t = english, used = null) {
 }
 
 /**
- * A 3D view's groups: the file's Projection and Style, then the person's Background, Navigation and Show grid.
+ * Studio's card's groups for a 3D view: the renderer's own switches (`gates`: `{ id, label, checked, onChange }`), then,
+ * where there is no navbar (`navbar` false) to open Settings, the person's Background, Navigation and Show grid.
  * `defaults`: what a file with no saved record gets (`viewerDisplaySettings.js`'s `DISPLAY_DEFAULTS`), Reset's; the
  * grid has none where it is the person's.
  */
-export function viewGroups3d({ mode = null, projection = null, navigation = null, grid = null, background = null, defaults = null, t = english, used = null }) {
-  return [projectionGroup(projection, t, defaults?.projection), displayGroup(mode, t, defaults?.mode),
-    backgroundGroup(background, t, used), navigationGroup(navigation, t), gridGroup(grid, t, defaults?.grid)].filter(Boolean);
+export function studioDisplayGroups({ navbar = false, navigation = null, grid = null, background = null, gates = null, defaults = null, t = english, used = null }) {
+  const own = (gates || []).map(gate => ({ id: `gate-${gate.id}`, label: gate.label, toggle: true, value: gate.checked,
+    data: "data-display-gate", onChange: gate.onChange }));
+  const person = navbar ? [] : [backgroundGroup(background, t, used), navigationGroup(navigation, t), gridGroup(grid, t, defaults?.grid)];
+  return [...own, ...person].filter(Boolean);
 }
 
 /** What each group has on screen, said on Display's button (`data-view-display="solid"`, `data-view-side="top"` …), to a host or a test. */
@@ -93,11 +103,6 @@ function groupStates(groups) {
   return Object.fromEntries(groups.map(group => [`data-view-${group.id}`, String(group.value)]));
 }
 
-/**
- * Display's icon, the plain cube, on every file and whatever is on screen; Preview's bar's settings toggle wears the
- * same one (`usePreviewFrame.jsx`): how the picture is looked at, in Preview as outside it.
- */
-export const DisplayIcon = OrthographicProjectionIcon;
 
 /** Whether Reset has something to put back: a group of the file's own away from its default. */
 export const displayChanged = groups => groups.some(group => group.reset !== undefined && group.value !== group.reset);
@@ -116,7 +121,7 @@ function DisplayTile(props) {
 }
 
 /**
- * Display's button and its card, for a frame (`RendererShell.jsx`, `FlatViewFrame.jsx`): `navbarButton`, the navbar's;
+ * Display's button and its card, for a frame (`RendererShell.jsx`): `navbarButton`, the navbar's;
  * `stripView`, the strip's tile and a phone's More row where there is no navbar; `card`, what the frame docks at the
  * view's right edge (`ViewFrame.jsx`'s `card`: `{ open, content }`). The button is a toggle (pressed while the card is
  * open). `closeKey`: another value (another file) closes it; `closed`: it is closed while true (Preview).

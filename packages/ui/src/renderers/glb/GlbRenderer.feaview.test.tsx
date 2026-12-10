@@ -116,14 +116,16 @@ it('the Load ramp in preview climbs the colours and the deformation from no load
   expect(z2()).toBeCloseTo(-0.001, 6);
 });
 
-it('a result has a GLB\'s tools, Clip among them, and a cut never recolours it or its colour bar', () => {
+it('a result has a GLB\'s tools and Clip, and a cut never recolours it or its colour bar', () => {
   const mesh = mount();
   const colours = Array.from(mesh.geometry.getAttribute('color').array as Uint8Array);
-  // The tools any GLB has, Select first: Clip is the viewer's (`kit/tools/model-effects`), the cut the viewport's.
+  // The tools any GLB has, Select first; Clip is the viewer's (`kit/tools/model-effects`), in the display column, the
+  // cut the viewport's.
   const strip = Array.from(document.querySelectorAll('[data-cad-toolbar] button')).map(button => button.getAttribute('aria-label'));
   expect(strip[0]).toBe('Select');
-  expect(strip).toContain('Clip');
-  act(() => { fireEvent.click(screen.getByRole('button', { name: 'Clip' })); });
+  const clip = document.querySelector<HTMLElement>('[data-view-column] [data-view-column-item="clip"]');
+  expect(clip).toBeTruthy();
+  act(() => { fireEvent.click(clip!); });
   act(() => { fireEvent.keyDown(screen.getByRole('slider', { name: 'Clip amount' }), { key: 'End' }); });
   // A cut discards; it never recolours. The colour bar stays the reading it was, and Study stays the sidebar's.
   expect(Array.from(mesh.geometry.getAttribute('color').array as Uint8Array)).toEqual(colours);

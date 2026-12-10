@@ -6,7 +6,7 @@ import { hasOpenPopup, ownsEscape } from "../../../lib/popups.js";
 import { useAnnotationSession } from "../../../annotation/session.js";
 import { drawStripTool, isDrawingMode } from "../../../annotation/toolbar.jsx";
 import { useI18n } from "@cad/ui/i18n";
-import { pressToolKey } from "../tools/toolShortcuts.js";
+import { isProjectionKey, pressToolKey } from "../tools/toolShortcuts.js";
 import { useViewerHistory } from "./useViewerHistory.js";
 import { promptView, promptViews } from "../../../annotation/views.js";
 import { sceneEdgeColor } from "../look/canvasColor.js";
@@ -20,7 +20,7 @@ import { useAppliedViewSettings } from "../view-settings/useAppliedViewSettings.
 import { useViewSettings } from "../view-settings/useViewSettings.js";
 import { DISPLAY_RESET_PATCH, cameraForViewSettings, viewerDisplaySettingsForCamera } from "../view-settings/viewerDisplaySettings.js";
 
-// Display's Reset where the grid is the person's (`ViewerHost.showGrid`): the file's own Style and projection alone.
+// Studio's Display card's Reset where the grid is the person's (`ViewerHost.showGrid`): the file's own Style and projection alone.
 const { grid: _personGrid, ...FILE_RESET_PATCH } = DISPLAY_RESET_PATCH;
 import { attachLiveBinding } from "./liveBinding.js";
 import { shellLoadReport } from "./loadReport.js";
@@ -78,7 +78,7 @@ const EMPTY = Object.freeze({});
  *    slices of view state — written soon after a change and once more on unmount, and
  *    read back before the first paint, the camera restored in place of the open-time fit;
  *  - Display settings: store, resolution against the renderer's FEATURES, the
- *    queued application to the viewport, and what Display's card shows (`DisplaySettings.jsx`);
+ *    queued application to the viewport, and what the display column shows (`DisplayColumn.jsx`);
  *  - tools: the mode state machine and Draw's annotation session, or none at all for a renderer
  *    whose viewport is the camera's alone;
  *  - the host contract: prompt snapshots, clipboard screenshots,
@@ -206,7 +206,7 @@ export function useRendererShell({
   // The viewport's theme (`look/useViewportTheme.js`): the person's Background, whatever the app's light or
   // dark. Everything drawn in the model area — the scene, its grid, edges and lights, the cube, the
   // labels over it, Preview's studio — is in its `scheme`, never the app's; the chrome keeps the app's.
-  const viewport = useViewportTheme(services.preferences, services.onPreferenceChange);
+  const viewport = useViewportTheme(services.preferences);
   const colorScheme = viewport.scheme;
   const ownPreview = usePreviewState();
   const previewState = preview || ownPreview;
@@ -427,15 +427,8 @@ export function useRendererShell({
   // Draw is in hand, in its `pencil` or `shapes` mode: the drawing families, which share one annotation.
   const drawingFamily = toolMode === SHELL_TOOL.PENCIL || toolMode === SHELL_TOOL.SHAPES ? toolMode : null;
   const annotateToolActive = !previewing && drawingFamily !== null;
-  // A model effect in hand (`model-effects/ModelTools.jsx`): a tool of the strip, pressed, its row under
-  // the strip, over Select, which stays the mode underneath it, so a press on the model picks as Select's does. Any
-  // other tool taken up puts it down; what it set stays on the model. Never saved, as the tool in hand is not.
-  const [effectTool, setEffectTool] = useState(null);
-  const selectTool = useCallback((mode) => { setEffectTool(null); setToolMode(current => (toolModes ? toolModes.next(current, mode) : mode)); }, [toolModes, setToolMode]);
-  // A tool panel's X: back to the file's default tool (Select, where there is one), from any tool.
-  const selectDefaultTool = useCallback(() => { setEffectTool(null); setToolMode(toolModes ? toolModes.defaultMode : ""); }, [toolModes, setToolMode]);
-  const selectEffectTool = useCallback(id => { setToolMode(toolModes ? toolModes.defaultMode : ""); setEffectTool(id); }, [toolModes, setToolMode]);
-  const effectInHand = previewing ? null : effectTool;
+  const selectTool = useCallback(mode => setToolMode(current => toolModes ? toolModes.next(current, mode) : mode), [toolModes, setToolMode]);
+  const selectDefaultTool = useCallback(() => setToolMode(toolModes ? toolModes.defaultMode : ""), [toolModes, setToolMode]);
   // The annotation's undo history (`useViewerHistory.js`): ⌘Z and ⇧⌘Z, the keyboard's (there are no buttons).
   const history = useViewerHistory();
   const historyRef = useRef(history);
@@ -554,7 +547,7 @@ export function useRendererShell({
   // The view's Escape as the keyboard's ladder ends it (`onEscape`): the renderer's, told whether a tool is in hand, then
   // the tool going down. An empty Quick Edit passes its Escape on to this.
   const escapeTailRef = useRef(null);
-  escapeTailRef.current = { toolInHand: Boolean(effectInHand || (toolModes && toolMode !== toolModes.defaultMode)), selectDefaultTool };
+  escapeTailRef.current = { toolInHand: Boolean(toolModes && toolMode !== toolModes.defaultMode), selectDefaultTool };
   const escapeView = useCallback(() => {
     const { toolInHand, selectDefaultTool: putDown } = escapeTailRef.current;
     if (escapeRef.current?.({ toolInHand })) return true;
@@ -566,6 +559,8 @@ export function useRendererShell({
   // selection can lose (`deleteSelection`: a measurement), and Escape lets go of it first.
   // The strip's tools as the frame last drew them (`RendererShell.jsx`): what a tool's letter takes up.
   const toolKeysRef = useRef([]);
+  // What the projection's key does (5): the projection as it is now, switched.
+  const projectionKeyRef = useRef(null);
   const zoomKeysRef = useRef(null);
   const deleteSelectionRef = useRef(deleteSelection);
   deleteSelectionRef.current = deleteSelection;
@@ -593,15 +588,17 @@ export function useRendererShell({
     onRedo: () => !previewing && historyRef.current.redo(),
     // A tool's letter takes it up, F frames the model (`toolShortcuts.js`), over the strip the frame
     // has on screen (`toolKeys`, RendererShell's); never in preview.
+    // 5 switches the projection (the display column's Projection, a 3D view's: one that offers Preview).
     onKey: event => (event.key === "/" && !event.shiftKey && !previewing && panelControl.current ? panelControl.current.search()
+      : isProjectionKey(event) ? previewable && !previewing && !idle && Boolean(projectionKeyRef.current?.())
       : !previewing && !idle && pressToolKey(event, {
       tools: toolKeysRef.current, selectDrawing: tool => annotationRef.current.selectTool(tool),
       fit: () => { controls.used("fit"); viewerRef.current?.resetZoom?.(); } })),
     // The zoom's keys (`pressZoomKey`): the strip's zoom (`zoomKeys`, RendererShell's); never in preview.
     zoom: () => (!previewing && !idle ? zoomKeysRef.current : null),
-    escapeActive: Boolean(escape.active || previewing || annotation.selected.length || effectInHand || (toolModes && toolMode !== toolModes.defaultMode)),
+    escapeActive: Boolean(escape.active || previewing || annotation.selected.length || (toolModes && toolMode !== toolModes.defaultMode)),
     onEscape(event) {
-      // A popup opened in THIS viewer (a menu, a Select, a colour picker, Display) owns Escape before
+      // A popup opened in THIS viewer (a menu, a Select, a colour picker, Style's) owns Escape before
       // preview; another viewer's popup is not this one's business.
       if (hasOpenPopup(viewerElement.current) || ownsEscape(event.target)) return;
       if (previewing) { setPreviewing(false); return; }
@@ -613,7 +610,7 @@ export function useRendererShell({
       }
       // One order in every view: what is under way (a measurement being drawn), then the tool in hand, then
       // what is picked. The renderer is told whether a tool is in hand, and leaves what is picked for a later press.
-      const toolInHand = Boolean(effectInHand || (toolModes && toolMode !== toolModes.defaultMode));
+      const toolInHand = Boolean(toolModes && toolMode !== toolModes.defaultMode);
       if (escapeRef.current?.({ toolInHand })) return;
       // A renderer that left it: the tool in hand goes down, back to the file's default (Select).
       if (toolInHand) selectDefaultTool();
@@ -699,13 +696,14 @@ export function useRendererShell({
     options: DISPLAY_MODE_OPTIONS.filter(option => offeredModes.includes(option.value)),
     onChange: value => { controls.used(`display_${String(value).replace(/-/g, "_")}`); viewSettingsStore.selectMode(value); },
   };
-  // The grid: the person's, every file's and every view's, where the host keeps it (`ViewerHost.showGrid`), which the
-  // file's own display follows; else the file's own, as Reset puts it back.
+  // The grid: the person's, every file's and every view's, where the host keeps it (`ViewerHost.showGrid`, Settings'
+  // Show grid), which the file's own display follows; else the file's own (on, unless its record says otherwise).
   const personGrid = host?.showGrid ?? null;
   const gridShown = desiredScene.view.grid.enabled;
   useEffect(() => {
     if (personGrid && personGrid.value !== gridShown) viewSettingsStore.setGrid(personGrid.value);
   }, [personGrid, gridShown, viewSettingsStore]);
+  // Show grid in Studio's Display card (`DisplaySettings.jsx`), where there is no navbar to open Settings.
   const grid = { value: personGrid ? personGrid.value : gridShown, global: Boolean(personGrid), onChange: value => {
     controls.used("display_grid");
     viewSettingsStore.setGrid(value);
@@ -726,11 +724,12 @@ export function useRendererShell({
       viewSettingsStore.patchPreview(patch);
     } };
   const projection = projectionControl(viewSettingsStore, desiredScene, value => controls.used(`projection_${value}`));
-  // The renderer's own switches, after Grid in Display's list.
+  // The renderer's own switches, in Studio's Display card (`DisplaySettings.jsx`).
   const displayGates = useMemo(() => (displaySections || []).map(({ id, title, description, enabled, onEnabledChange }) => ({
     id, label: title, description, checked: Boolean(enabled), onChange: onEnabledChange })), [displaySections]);
+  projectionKeyRef.current = () => { projection.onChange(projection.value === "perspective" ? "orthographic" : "perspective"); return true; };
   const stripTool = ({ id, label, icon, ...rest }) => ({
-    id, label, icon, active: !previewing && !effectInHand && toolMode === id, disabled: idle, onSelect: () => selectTool(id), ...rest
+    id, label, icon, active: !previewing && toolMode === id, disabled: idle, onSelect: () => selectTool(id), ...rest
   });
   // Draw: the one strip tool that draws, over the two drawing modes (`pencil`'s freehand, `shapes`'), a plain button
   // with no menu (`annotation/toolbar.jsx`'s `drawStripTool`); the rows under the strip are its tools and the style of
@@ -745,7 +744,7 @@ export function useRendererShell({
 
   return {
     // Renderer-facing.
-    toolMode, selectTool, selectDefaultTool, effectTool: effectInHand, selectEffectTool, tools, idle, previewable, previewing, setPreviewing,
+    toolMode, selectTool, selectDefaultTool, tools, idle, previewable, previewing, setPreviewing,
     // The file's playback settings: Orbit's speed, and the routine's chosen Speed and Loop.
     playback, setPlayback,
     // Preview's Orbit, on or off: off each time preview opens.
@@ -776,11 +775,11 @@ export function useRendererShell({
       // Select is the tool in hand (the default one), where a press on ink picks it before a part.
       selecting: !previewing && Boolean(toolModes) && toolMode === toolModes.defaultMode,
       annotateToolActive, annotation, history, deletePicked, toolKeys: toolKeysRef, zoomKeys: zoomKeysRef, animation, previewSettings, displayMode, grid, displayGates, projection, sceneEffects,
-      // Display's Reset: the file's own Style and projection, and its grid where the grid is not the person's.
+      // Studio's Display card's Reset: the file's own Style and projection, and its grid where the grid is not the person's.
       resetDisplay: () => viewSettingsStore.patch(personGrid ? FILE_RESET_PATCH : DISPLAY_RESET_PATCH),
       previewDesiredScene,
-      // The viewport's theme, and Display's Background (the person's, every view's).
-      viewport, background: { value: viewport.background, onChange: viewport.setBackground }
+      // The viewport's theme (its Background the person's, every view's: Settings', or Studio's Display card's).
+      viewport, background: host?.background?.update ? { value: viewport.background, onChange: host.background.update } : null
     }
   };
 }

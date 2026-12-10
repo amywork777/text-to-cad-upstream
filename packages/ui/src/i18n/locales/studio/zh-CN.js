@@ -74,4 +74,7 @@ export default {
   "studio.working": "Studio 正在更改此零件…",
   "studio.workingLabel": "代理正在处理此项目",
   "studio.quickEditDescribe": "描述更改，发送到此聊天…",
+  // Studio's Display card (`kit/shell/DisplaySettings.jsx`): its button's name and its close button.
+  "display.label": "显示",
+  "display.close": "关闭显示设置",
 };
