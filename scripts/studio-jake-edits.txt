@@ -1,7 +1,7 @@
 # Jake's files that studio-base changes or removes (AGENTS.md, On studio-base). Checked by
 # scripts/studio-jake-edits.sh; add a line only on purpose, and take one off when its change
 # moves into Studio's own files or lands in Jake's repository.
-# Jake base: 5765534aa2cc6cf690f930cd89a813baa00a5f34
+# Jake base: f2e77eaa67051c2c050d7272886632e2c2a1f1ee
 .github/workflows/test.yml
 .muse-plugin/plugin.json
 AGENTS.md
