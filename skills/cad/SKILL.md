@@ -36,13 +36,14 @@ Files are exports, written when asked.
 
 Whether a part holds under load is the fea skill's; a robot description, the robot-simulation skill's.
 
-Make a lattice, gyroid infill, surface texture or organic, blended shape as an implicit model (a `.gsl`, the
-implicits skill's), and keep precise mechanical features, mating faces, toleranced dimensions, drawings and
-assemblies in build123d. A part may mix them: `cad gsl export region.gsl region.step` writes the implicit region as a
-solid that `step.read` brings into the build123d model, where it is fused with the exact features (overlap the two by a
-millimetre or more, or they stay two solids) and exports as one STEP solid. That solid is faceted and large (a palm-sized
-lattice lid is about 200 MB of STEP) and an implicit has no Windows build, so a large assembly, and anything on Windows,
-stays build123d.
+Make a lattice, gyroid infill, surface texture or organic, blended shape as an implicit model (a `.gsl`, the implicits
+skill's), and keep precise mechanical features, mating faces, toleranced dimensions, drawings and assemblies in
+build123d. A part may mix them: `cad gsl export region.gsl region.step` writes the implicit region as a solid that
+`step.read` brings into the build123d model, where it is fused with the exact features (overlap the two by a
+millimetre or more, or they stay two solids) and exports as one STEP solid. That solid is faceted and large (a palm-
+sized lattice lid is about 200 MB of STEP), and its time grows fast with the lattice's faces: about 20,000 fuse in
+seconds, about 180,000 take tens of minutes, so start with a coarse cell or `--tolerance 0.3`. An implicit has no
+Windows build, so a large assembly, and anything on Windows, stays build123d.
 
 ## Setup
 
