@@ -1,7 +1,7 @@
 # Jake's files that studio-base changes or removes (AGENTS.md, On studio-base). Checked by
 # scripts/studio-jake-edits.sh; add a line only on purpose, and take one off when its change
 # moves into Studio's own files or lands in Jake's repository.
-# Jake base: f2e77eaa67051c2c050d7272886632e2c2a1f1ee
+# Jake base: 1166020ba4ae34332d0613fe488c00f4f319f76c
 .github/workflows/test.yml
 .muse-plugin/plugin.json
 AGENTS.md
@@ -283,6 +283,7 @@ skills/engineering-drawing/references/sheet-api.md
 skills/fea/SKILL.md
 skills/fea/references/linear-static.md
 skills/fea/references/study-file.md
+skills/implicits/SKILL.md
 tests/browser/viewer-e2e.mjs
 tests/python/global/test_artifact_version_policy.py
 tests/python/global/test_ci_workspace_selection.py
