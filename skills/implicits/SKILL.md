@@ -1,6 +1,6 @@
 ---
 name: implicits
-description: Designs implicit models - shapes defined by a signed-distance field - and shows them live in the text-to-cad viewer, with sliders for their parameters. Use when the person asks for an implicit, signed-distance or SDF model, or to change one they already have, and for a lattice, gyroid infill, surface texture or organic, blended shape where a mesh is enough. Precise mechanical features, mating faces, dimensions, drawings and assemblies are the cad skill's.
+description: Designs implicit models - shapes defined by a signed-distance field - and shows them live in the text-to-cad viewer, with sliders for their parameters. Use when the person asks for an implicit, signed-distance or SDF model, or to change one they already have, and for a lattice, gyroid infill or organic, blended shape where a mesh is enough. Precise mechanical features, mating faces, dimensions, drawings, assemblies and a texture on a face are the cad skill's.
 license: MIT
 metadata:
   repository: earthtojake/text-to-cad
@@ -14,8 +14,8 @@ field straight from the file, with a slider for each number the file ranges. The
 mesh is all it exports: no exact faces, no STEP.
 
 Use an implicit model when the person asks for one, is changing one they already have, or wants a
-lattice, gyroid infill, surface texture or organic, blended shape that a mesh serves. Precise mechanical
-features, mating faces, toleranced dimensions, drawings and assemblies are the cad skill's build123d work;
+lattice, gyroid infill or organic, blended shape that a mesh serves. Precise mechanical features, mating
+faces, toleranced dimensions, drawings, assemblies and a texture on a face are the cad skill's build123d work;
 one design may mix the two, its exact part in build123d and its lattice or organic region a `.gsl`.
 
 ## Start with the task
