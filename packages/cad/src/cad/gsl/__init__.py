@@ -13,7 +13,11 @@ the values and depth given, judged once and kept by what made it (``cad.omega._m
 
 - ``validate`` (``cad gsl validate part.gsl``) meshes the model and judges the mesh, or judges the STL given.
 - ``export`` (``cad gsl export part.gsl part.stl``) writes the mesh that passed as a GLB, an STL or a 3MF (the
-  engine's mesh export converts the GLB), and nothing where it did not.
+  engine's mesh export converts the GLB), and nothing where it did not; or, to a ``.step``, as one solid any CAD
+  program opens, held to the field (``cad.omega._step``).
+
+``assemble(out, parts)`` writes part STEP files, faceted and exact alike, as one STEP assembly as they are, so a
+lattice's faceted solid is not written again in a larger form (``cad._internal.step_assembly``). It is no command.
 - ``snapshot`` (``cad gsl snapshot part.gsl part.png``) draws the mesh that passed as a GLB's still is drawn (the
   engine's snapshot): the checked mesh, not the field the viewer marches.
 
@@ -30,11 +34,12 @@ from typing import Any
 from cad._internal.document_type import bind as _bind
 from cad.results import CheckResult
 
-__all__ = ["export", "snapshot", "validate"]
+__all__ = ["assemble", "export", "snapshot", "validate"]
 
 SUFFIX = ".gsl"
-#: What ``export`` writes, by the destination's suffix: the GLB gsl meshed, or the engine's conversion of it.
-EXPORTS = (".glb", ".stl", ".3mf")
+#: What ``export`` writes, by the destination's suffix: the GLB gsl meshed, the engine's conversion of it, or a
+#: STEP solid made of it (``cad.omega._step``).
+EXPORTS = (".glb", ".stl", ".3mf", ".step")
 
 
 def validate(path: Path, *, mesh: Path | None = None, define: tuple[str, ...] = (), depth: int | None = None,
@@ -74,9 +79,9 @@ def validate(path: Path, *, mesh: Path | None = None, define: tuple[str, ...] = 
     return made(path, None, define=define, depth=depth, strict=strict, verbose=verbose)
 
 
-def export(path: Path, out: Path, *, define: tuple[str, ...] = (), depth: int | None = None, strict: bool = False,
-           verbose: bool = False) -> CheckResult:
-    """Write one GSL model's mesh to OUT (.glb, .stl or .3mf), with values for its names, once it has passed.
+def export(path: Path, out: Path, *, define: tuple[str, ...] = (), depth: int | None = None,
+           tolerance: float | None = None, strict: bool = False, verbose: bool = False) -> CheckResult:
+    """Write one GSL model's mesh to OUT (.glb, .stl, .3mf or .step), with values for its names, once it has passed.
 
     The mesh is ``validate``'s: meshed by omega's ``gsl`` and judged against the field exactly as it judges one,
     and one that fails is not written, OUT left as it was. A GLB holds a node for each of the model's returns,
@@ -85,10 +90,15 @@ def export(path: Path, out: Path, *, define: tuple[str, ...] = (), depth: int | 
     values and the depth, so the same question is answered from what is kept (``measurements["cached"]``).
     What was written is ``measurements["written"]``.
 
+    A ``.step`` is one solid any CAD program opens: the mesh as planar faces (a faceted B-rep), reduced to the
+    fewest that stay within 0.2 mm of the field both ways, meshed one deeper where gsl's own depth is not, and read
+    back by the kernel before it is written; build123d reads it with ``step.read`` and fuses it with exact parts.
+
     path: the .gsl model to mesh.
-    out: the file to write: its suffix names the format (.glb, .stl or .3mf).
+    out: the file to write: its suffix names the format (.glb, .stl, .3mf or .step).
     define: a value for one of the model's top-level names, as name=number (r=6.5); repeat it for several.
     depth: the mesher's octree depth (gsl's own is 9); one more halves the cell and takes about four times as long.
+    tolerance: for a .step, the mm its surface may depart from the model's either way (0.2 without it).
     strict: treat warnings as blocking.
     verbose: narrate the target on stderr.
     """
@@ -99,9 +109,38 @@ def export(path: Path, out: Path, *, define: tuple[str, ...] = (), depth: int | 
     if out.suffix.lower() not in EXPORTS:
         return failed(resolved_target(path, label="omega"),
                       f"out is a {', '.join(EXPORTS)} file, not {out.name}: its suffix names what is written")
+    if tolerance is not None and out.suffix.lower() != ".step":
+        return failed(resolved_target(path, label="omega"), "tolerance is for a .step: a mesh is written as meshed")
+    if out.suffix.lower() == ".step":
+        from cad.omega._step import DEFAULT_TOLERANCE, step
+
+        return _written_step(step(path, out, define=define, depth=depth, strict=strict, verbose=verbose,
+                                  tolerance=DEFAULT_TOLERANCE if tolerance is None else tolerance), out)
     if out.suffix.lower() == ".glb":
         return made(path, out, define=define, depth=depth, strict=strict, verbose=verbose)
     return converted(made(path, None, define=define, depth=depth, strict=strict, verbose=verbose), out)
+
+
+def _written_step(result: CheckResult, out: Path) -> CheckResult:
+    if not result.ok:
+        return result
+    return CheckResult(ok=result.ok, path=result.path, findings=result.findings, summary=result.summary,
+                       measurements=dict(result.measurements, written=[str(out)]))
+
+
+def assemble(out: Path, parts: list, *, name: str = "assembly") -> Path:
+    """Write part STEP files as one STEP assembly at ``out``, each part's file copied in as it is written: a
+    faceted solid from ``export`` stays faceted and an exact part exact, so the assembly is the size of its parts
+    (a kernel's writer writes a faceted lattice again at about six times the bytes). Returns ``out``.
+
+    out: the assembly's STEP file.
+    parts: ``(step_file, label, placement)`` for each part, the placement ``(x, y, z)`` mm or a build123d
+        ``Location``; a file given twice is copied in once. Each file holds one part, not an assembly.
+    name: the assembly's name.
+    """
+    from cad._internal.step_assembly import assemble as written
+
+    return written(out, parts, name=name)
 
 
 def converted(result: CheckResult, out: Path) -> CheckResult:

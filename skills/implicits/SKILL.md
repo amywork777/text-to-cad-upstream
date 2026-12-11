@@ -1,6 +1,6 @@
 ---
 name: implicits
-description: Designs implicit models - shapes defined by a signed-distance field - and shows them live in the text-to-cad viewer, with sliders for their parameters. Use only when the person explicitly asks for an implicit, signed-distance or SDF model, or to change one they already have. Lattices, gyroids, organic shapes and every other part are the cad skill's unless the person asks for them as implicit models.
+description: Designs implicit models - shapes defined by a signed-distance field - and shows them live in the text-to-cad viewer, with sliders for their parameters. Use when the person asks for an implicit, signed-distance or SDF model, or to change one they already have, and for a lattice, gyroid infill, surface texture or organic, blended shape where a mesh is enough. Precise mechanical features, mating faces, dimensions, drawings and assemblies are the cad skill's.
 license: MIT
 metadata:
   repository: earthtojake/text-to-cad
@@ -13,9 +13,11 @@ negative inside the part. Here it is one `.gsl` file, which the `gsl` tool reads
 field straight from the file, with a slider for each number the file ranges. The checks mesh it, and a
 mesh is all it exports: no exact faces, no STEP.
 
-Use an implicit model only when the person asked for one (an implicit, signed-distance or SDF model), or
-is changing one they already have. Every other request, a lattice, a gyroid or an organic shape
-included, is the cad skill's build123d work.
+Use an implicit model when the person asks for one, is changing one they already have, or wants a
+lattice, gyroid infill, surface texture or organic, blended shape that a mesh serves. Precise mechanical
+features, mating faces, toleranced dimensions, drawings and assemblies are the cad skill's build123d work;
+a part may mix the two: its lattice or organic region exported as a STEP solid and fused with its exact part
+(the cad skill says how).
 
 ## Start with the task
 
@@ -112,11 +114,14 @@ itself, with no mesh; `cad run gsl eval --help` lists every op and its fields. `
 
 ## Export a mesh
 
-Only when the person wants a file, a `.3mf`, `.stl` or `.glb`:
+Only when the person wants a file, a `.3mf`, `.stl` or `.glb`, or a `.step` to fuse with exact features:
 
 ```bash
 cad gsl export knob.gsl knob.3mf
 ```
+
+A `.step` is one solid of planar faces held within 0.2 mm of the field and read back before it is written: tens of
+megabytes and a minute or two for a lattice.
 
 Whether the mesh will print is the cad skill's check on that file.
 

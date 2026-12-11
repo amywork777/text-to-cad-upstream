@@ -407,7 +407,7 @@ _TYPES = (
                                "the field's", "omega"),
          Operation("export", "write its mesh as a GLB, an STL or a 3MF, with values for its names: the mesh validate "
                              "checks, written only once it has passed, and kept, so the same model and values are "
-                             "meshed once", "omega"),
+                             "meshed once; or as a STEP solid held to the field", "omega"),
          Operation("snapshot", "draw its checked mesh, as a GLB's still is drawn, into a PNG", "omega"))),
 )
 
@@ -513,7 +513,8 @@ INTEGRATIONS: Mapping[str, Integration] = MappingProxyType({
                                     "and Linux), which the cad command installs on first need (a script run with cad "
                                     "run: name cad[omega] in its header); or set CAD_GSL to a gsl of omega-core 0.2.0 "
                                     "or newer", "CAD_GSL"),
-        modules=("omega_core",), distributions=("omega-core",), identity=("omega-core",), commands=("gsl",),
+        modules=("omega_core", "fast_simplification"), distributions=("omega-core", "fast-simplification"),
+        identity=("omega-core",), commands=("gsl",),
         # omega-core publishes wheels for macOS (arm64, x86-64) and Linux with glibc (x86-64, arm64) alone.
         platforms=("macOS arm64", "macOS x86-64", "Linux x86-64", "Linux arm64"),
         holds="omega's gsl compiler and mesher", download_mb=44),
