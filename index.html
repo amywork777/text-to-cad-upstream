@@ -1,107 +1,174 @@
-<!doctype html><html><head><meta charset=utf-8><title>When should a CAD agent reach for implicits?</title>
+<!doctype html><html lang=en><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width, initial-scale=1">
+<title>Teaching a CAD agent when to use field models</title>
 <style>
-@page { size: letter; margin: 0.6in 0.65in; }
-body { font: 10.5pt/1.55 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #1f2630; max-width: 7.2in; margin: 0 auto; }
-h1 { font-size: 21pt; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.3px; }
-.sub { color: #5b6573; margin: 0 0 16px; }
-h2 { font-size: 12.5pt; margin: 18px 0 6px; }
-h3 { font-size: 11pt; margin: 0 0 8px; }
-p { margin: 0 0 10px; }
-.headline { font-size: 12pt; line-height: 1.5; background: #eef3f8; border-radius: 8px; padding: 14px 18px; margin: 0 0 14px; }
-.headline p { margin: 0 0 8px; } .headline p:last-child { margin: 0; }
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 0 0 8px; }
-.stat { border: 1px solid #dde3ea; border-radius: 8px; padding: 10px 14px; }
-.stat b { display: block; font-size: 17pt; line-height: 1.2; }
-.stat span { color: #5b6573; font-size: 9.5pt; }
-table { border-collapse: collapse; width: 100%; margin: 6px 0 14px; font-size: 10pt; }
-th, td { padding: 4px 10px; text-align: left; border-bottom: 1px solid #e4e8ee; }
-th { font-weight: 600; vertical-align: bottom; border-bottom: 2px solid #c9d1db; }
-th span { font-weight: 400; color: #6b7480; font-size: 8.5pt; }
-td + td, th + th { text-align: center; }
-.results { font-size: 9pt; } .results td { white-space: nowrap; } .results th, .results td { padding: 4px 6px; } .results td:nth-child(4), .results th.model + th.model { border-left: 1px solid #e4e8ee; }
-.results th.model { border-bottom: 1px solid #c9d1db; }
-.n { color: #8a929c; font-size: 9pt; }
-.example { margin: 0 0 14px; break-inside: avoid; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 8px; }
-figure { margin: 0; }
-figure img { width: 100%; height: 1.6in; object-fit: contain; border-radius: 6px; background: #f0f3f7; display: block; }
-figcaption { font-size: 9pt; color: #4d5763; margin-top: 5px; line-height: 1.4; }
-ul { margin: 0 0 10px; padding-left: 20px; } li { margin: 0 0 7px; }
-.note { font-size: 9.5pt; color: #4d5763; }
-code { font-size: 9pt; background: #f1f4f7; padding: 1px 4px; border-radius: 3px; }
-.page { break-before: page; }
-.dense { font-size: 10pt; line-height: 1.5; } .dense li { margin: 0 0 5px; }
+@page { size: 5in 8.9in; margin: 0.45in 0.42in 0.5in; }
+:root { --text: #1f1f1f; --muted: #555b63; --line: #e3e3e3; --track: #efefef; --s1: #257de0; --s2: #f47230; --tint: #eef4fb; }
+* { box-sizing: border-box; }
+body { font: 13pt/1.5 -apple-system, "Helvetica Neue", Arial, sans-serif; color: var(--text); margin: 0 auto; max-width: 4.2in; padding: 0; }
+section { break-before: page; } section:first-of-type { break-before: auto; }
+h1 { font-size: 25pt; line-height: 1.15; margin: 0 0 12px; letter-spacing: -0.4px; }
+h2 { font-size: 19pt; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.2px; }
+p { margin: 0 0 12px; }
+.kicker { color: var(--muted); font-size: 11pt; margin: 0 0 18px; }
+.big { font-size: 15pt; line-height: 1.45; }
+.box { background: var(--tint); border-radius: 10px; padding: 14px 16px; margin: 0 0 14px; }
+.box p:last-child { margin: 0; }
+.box b { display: block; }
+ul { margin: 0 0 12px; padding-left: 1.1em; } li { margin: 0 0 9px; }
+.stats { display: grid; gap: 10px; margin: 6px 0 0; }
+.stat { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+.stat b { display: block; font-size: 21pt; line-height: 1.2; }
+.stat span { color: var(--muted); font-size: 12pt; }
+.chart { margin: 4px 0 16px; }
+.ctitle { font-weight: 700; font-size: 14pt; margin: 0 0 4px; }
+.legend { display: flex; gap: 16px; font-size: 11pt; color: var(--muted); margin: 0 0 8px; }
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.group { margin: 0 0 10px; break-inside: avoid; }
+.glabel { font-weight: 600; font-size: 12pt; margin: 0 0 3px; }
+.row { display: grid; grid-template-columns: 0.75in 1fr 0.8in; align-items: center; gap: 8px; margin: 0 0 2px; font-size: 11.5pt; }
+.name { color: var(--muted); }
+.track { display: block; height: 14px; background: var(--track); border-radius: 0 4px 4px 0; }
+.fill { display: block; height: 14px; border-radius: 0 4px 4px 0; min-width: 2px; }
+.s1 { background: var(--s1); } .s2 { background: var(--s2); }
+.val { font-variant-numeric: tabular-nums; text-align: right; }
+figure { margin: 0 0 12px; break-inside: avoid; }
+figure img { width: 100%; display: block; border-radius: 8px; background: #f0f3f7; }
+figcaption { font-size: 11.5pt; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.short img { height: 1.9in; object-fit: contain; }
+table { border-collapse: collapse; width: 100%; margin: 4px 0 16px; font-size: 12pt; }
+th, td { padding: 6px 4px; text-align: left; border-bottom: 1px solid var(--line); }
+th { font-size: 11pt; color: var(--muted); font-weight: 600; border-bottom: 2px solid #cfcfcf; }
+td + td, th + th { text-align: right; white-space: nowrap; }
+h3 { font-size: 14pt; margin: 14px 0 2px; }
+.small { font-size: 11.5pt; color: var(--muted); }
+@media screen { body { max-width: 34em; padding: 20px 18px 60px; } section { margin: 0 0 48px; } }
 </style></head><body>
-<h1>When should a CAD agent reach for implicits?</h1>
-<p class=sub>An eval of the routing rule in Studio’s CAD skills (text-to-cad, with omega’s <code>gsl</code> for implicits) · December 2026</p>
 
-<div class=headline>
-<p><b>A short rule tells the agent when to make an implicit model, and it works.</b> The rule: make a lattice, gyroid
-infill or organic, blended shape as an implicit model (a <code>.gsl</code> file), and keep precise features, mating faces,
-tolerances, drawings, assemblies and textures as exact solids.</p>
-<p>Asked for a lattice, Sonnet picked an
-implicit model 18/18 times with the rule and 0/18 without it.
-Its lattices rebuilt 15/18 times against 7/18, in about 139 s
-instead of 352 s.</p>
-<p>Mechanical parts, textures and assemblies did not get worse. The one place it still struggles is Windows, where
-implicits are not available.</p>
+<section>
+<h1>Teaching a CAD agent when to use field models</h1>
+<p class=kicker>Studio’s AI CAD agent · eval, December 2026</p>
+<p class=big><b>One short rule tells the agent which kind of model to build. For lattices, parts worked more than twice as often.</b></p>
+<div class=box>
+<p><b>Exact CAD</b>Precise faces, edges and holes, as in SolidWorks. You need it for mating parts, drawings and STEP files.</p>
 </div>
-
-<div class=stats>
-<div class=stat><b>300 runs</b><span>25 prompts, 3 runs each, with and without the rule, on Sonnet 5.5 and Haiku 5.5</span></div>
-<div class=stat><b>~1 MB vs up to 130 MB</b><span>a lattice as a <code>.gsl</code> file vs as an STL mesh</span></div>
-<div class=stat><b>$59</b><span>for all 300 runs (Sonnet $52.51, Haiku $6.09)</span></div>
+<div class=box>
+<p><b>Field model</b>A shape described by a formula (an “implicit model”). Great for lattices, gyroid infill and smooth organic blends, which exact CAD struggles with.</p>
 </div>
+<p><b>The rule:</b> use a field model for lattices, infill and organic shapes. Use exact CAD for everything else.</p>
+</section>
 
-<h2>Results</h2>
-<table class=results><thead><tr><th rowspan=2>Kind of prompt <span>· prompts</span></th><th colspan=3 class=model>Sonnet 5.5 <span>· with rule · without</span></th><th colspan=3 class=model>Haiku 5.5 <span>· with rule · without</span></th></tr><tr><th>Rebuilt<br>and right</th><th>Right<br>kind</th><th>Median<br>time</th><th>Rebuilt<br>and right</th><th>Right<br>kind</th><th>Median<br>time</th></tr></thead><tbody><tr><td>Lattices and infill <span class=n>· 6</span></td><td>15/18 · 7/18</td><td>18/18 · 0/18</td><td>139 · 352 s</td><td>18/18 · 7/18</td><td>15/18 · 0/18</td><td>166 · 211 s</td></tr><tr><td>Organic, blended shapes <span class=n>· 4</span></td><td>12/12 · 12/12</td><td>12/12 · 3/12</td><td>110 · 136 s</td><td>12/12 · 12/12</td><td>9/12 · 3/12</td><td>78 · 124 s</td></tr><tr><td>Mechanical parts <span class=n>· 4</span></td><td>12/12 · 12/12</td><td>12/12 · 12/12</td><td>130 · 120 s</td><td>12/12 · 12/12</td><td>12/12 · 12/12</td><td>196 · 197 s</td></tr><tr><td>Assemblies <span class=n>· 2</span></td><td>6/6 · 5/6</td><td>6/6 · 6/6</td><td>164 · 142 s</td><td>2/6 · 3/6</td><td>6/6 · 6/6</td><td>174 · 188 s</td></tr><tr><td>A texture on a face <span class=n>· 4</span></td><td>12/12 · 12/12</td><td>12/12 · 12/12</td><td>66 · 92 s</td><td>12/12 · 12/12</td><td>12/12 · 12/12</td><td>76 · 126 s</td></tr><tr><td>Mixed or ambiguous <span class=n>· 3</span></td><td>7/9 · 7/9</td><td>7/9 · 9/9</td><td>210 · 318 s</td><td>8/9 · 7/9</td><td>8/9 · 8/9</td><td>177 · 422 s</td></tr><tr><td>Implicit would be wrong <span class=n>· 2</span></td><td>3/6 · 3/6</td><td>3/6 · 5/6</td><td>96 · 240 s</td><td>3/6 · 3/6</td><td>3/6 · 3/6</td><td>145 · 176 s</td></tr></tbody></table>
-<p class=note><b>Rebuilt and right</b> means what the run left rebuilds from its source within 15 minutes, and is an
-exact solid or a STEP file where the prompt needs one. <b>The right kind</b> is implicit, exact or a mix, as the prompt
-calls for. Haiku’s assembly failures happened with and without the rule: it ignored Studio’s instructions for importing
-parts.</p>
-
-<h2 class=page>What it looks like</h2>
-<div class=example><h3>Gyroid heat-exchanger core</h3><div class=pair><figure><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/hx-guided.jpg"><figcaption>With the rule: a 27-line <code>.gsl</code> with sliders for cell size and wall. 123 s, 1 MB.</figcaption></figure><figure><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/hx-baseline.jpg"><figcaption>Without: a script that writes a 96 MB STL. 288 s, and it does not rebuild.</figcaption></figure></div><p>30 × 30 × 60 mm with 0.8 mm walls. The agent with the rule wrote the gyroid divided by its gradient, so the wall is 0.8 mm measured normal to the surface.</p></div>
-<div class=example><h3>Blobby sculpture</h3><div class=pair><figure><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/blob-guided.jpg"><figcaption>With the rule: five spheres joined by round blends. 33 s.</figcaption></figure><figure><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/blob-baseline.jpg"><figcaption>Without: an exact solid in 112 s. The kernel’s fillets failed, so the agent moved the spheres apart.</figcaption></figure></div><p>Five merged spheres, about 80 mm across. Without the rule, the agent changed the design to suit the CAD kernel.</p></div>
-<div class=example><h3>Hybrid housing</h3><div class=pair><figure><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/housing-base.jpg"><figcaption>The base: exact build123d, with standoffs and a USB-C cutout. It can go to STEP.</figcaption></figure><figure><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/housing-lid.jpg"><figcaption>The lid: a gyroid vent panel as a <code>.gsl</code>.</figcaption></figure></div><p>For an 85 × 56 mm board. With the rule the agent split the design: exact where parts mate, implicit where it is a lattice. 177 s, and all of it rebuilds.</p></div>
-
-
-<div class=dense>
-<h2 class=page>Weak spots in the first run</h2>
+<section>
+<h2>How we tested it</h2>
 <ul>
-<li><b>Windows.</b> <code>gsl</code> has no Windows build, so “I’m on a Windows PC, make a gyroid cube” should not be
-implicit. Both models made it implicit anyway, 0 of 3 each.</li>
-<li><b>STEP requested.</b> For a vented lid “as one solid STEP”, Sonnet still made the vents a mesh in 2 of 3 runs.</li>
-<li><b>Insole lattice.</b> Sonnet’s three insole models were sound but failed validation. cad meshed them inside the whole
-300 mm scene box, which made the mesh cells as thick as the 1 mm walls.</li>
-<li><b>Haiku’s routing.</b> Insole implicit 0 of 3, grip 1 of 3: it loaded only the CAD skill.</li>
-<li><b>Volumes.</b> A lattice’s volume is the mesh’s figure: the evaluator brackets it only to about ±30%.</li>
-<li><b>Assemblies</b> took a little longer with the rule on Sonnet: 164 s against 142 s.</li>
+<li>25 design prompts, from brackets to bike bottle cages.</li>
+<li>Each ran 3 times with the rule and 3 times without.</li>
+<li>Two AI models: Sonnet 5.5 (stronger) and Haiku 5.5 (smaller, cheaper).</li>
+<li>A run <b>worked</b> if the part rebuilds from its file within 15 minutes, and is exact CAD where the prompt needs it.</li>
 </ul>
+<div class=stats>
+<div class=stat><b>300 runs</b><span>in total</span></div>
+<div class=stat><b>$59</b><span>for all of them</span></div>
+<div class=stat><b>Automatic grading</b><span>Nobody judged looks. With 3 runs, a gap of 1 or 2 is noise.</span></div>
+</div>
+</section>
 
+<section>
+<h2>Lattices: the big win</h2>
+<p>Lattice and infill parts that worked:</p>
+<div class=chart><div class=legend><span><i class=s1></i>With the rule</span><span><i class=s2></i>Without the rule</span></div><div class=group><div class=glabel>Sonnet 5.5</div><div class=row title="Sonnet 5.5, with the rule: 15 of 18"><span class=name>With</span><span class=track><span class="fill s1" style="width:83.3%"></span></span><span class=val>15 of 18</span></div><div class=row title="Sonnet 5.5, without: 7 of 18"><span class=name>Without</span><span class=track><span class="fill s2" style="width:38.9%"></span></span><span class=val>7 of 18</span></div></div><div class=group><div class=glabel>Haiku 5.5</div><div class=row title="Haiku 5.5, with the rule: 18 of 18"><span class=name>With</span><span class=track><span class="fill s1" style="width:100.0%"></span></span><span class=val>18 of 18</span></div><div class=row title="Haiku 5.5, without: 7 of 18"><span class=name>Without</span><span class=track><span class="fill s2" style="width:38.9%"></span></span><span class=val>7 of 18</span></div></div></div>
+<ul>
+<li>Without the rule, the agent never chose a field model. It forced lattices into exact CAD or a giant mesh.</li>
+<li>With it, lattices were faster too: Sonnet 2.3 min instead of 5.9 min, Haiku 2.8 min instead of 3.5 min (typical run).</li>
+</ul>
+</section>
+
+<section>
+<h2>Example: a gyroid heat exchanger</h2>
+<div class=pair>
+<figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/hx-guided.jpg"><figcaption><b>With the rule.</b> A 27-line field model. 1 MB, 2 min, sliders for wall and cell size.</figcaption></figure>
+<figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/hx-baseline.jpg"><figcaption><b>Without.</b> A script that writes a 96 MB mesh. 5 min, and it does not rebuild.</figcaption></figure>
+</div>
+<p>Same prompt: a 30 × 30 × 60 mm core with 0.8 mm walls.</p>
+</section>
+
+<section>
+<h2>Organic shapes: the right tool</h2>
+<p>Both ways, the agent got every organic part to build. The difference is how. Runs that chose a field model:</p>
+<div class=chart><div class=legend><span><i class=s1></i>With the rule</span><span><i class=s2></i>Without the rule</span></div><div class=group><div class=glabel>Sonnet 5.5</div><div class=row title="Sonnet 5.5, with the rule: 12 of 12"><span class=name>With</span><span class=track><span class="fill s1" style="width:100.0%"></span></span><span class=val>12 of 12</span></div><div class=row title="Sonnet 5.5, without: 3 of 12"><span class=name>Without</span><span class=track><span class="fill s2" style="width:25.0%"></span></span><span class=val>3 of 12</span></div></div><div class=group><div class=glabel>Haiku 5.5</div><div class=row title="Haiku 5.5, with the rule: 9 of 12"><span class=name>With</span><span class=track><span class="fill s1" style="width:75.0%"></span></span><span class=val>9 of 12</span></div><div class=row title="Haiku 5.5, without: 3 of 12"><span class=name>Without</span><span class=track><span class="fill s2" style="width:25.0%"></span></span><span class=val>3 of 12</span></div></div></div>
+<p>Without the rule, the agent bent the design to suit exact CAD.</p>
+</section>
+
+<section>
+<h2>Example: a blobby sculpture</h2>
+<figure class="short"><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/blob-guided.jpg"><figcaption><b>With the rule.</b> Five spheres blended smoothly. 33 seconds.</figcaption></figure>
+<figure class="short"><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/blob-baseline.jpg"><figcaption><b>Without.</b> Exact CAD could not round the joins, so the agent pulled the spheres apart. 2 minutes.</figcaption></figure>
+</section>
+
+<section>
+<h2>Nothing else got worse</h2>
+<p>Runs that worked, by kind of prompt:</p>
+<div class=chart><div class=ctitle>Sonnet 5.5</div><div class=legend><span><i class=s1></i>With the rule</span><span><i class=s2></i>Without the rule</span></div><div class=group><div class=glabel>Lattices and infill</div><div class=row title="Sonnet 5.5, Lattices and infill, with the rule: 15 of 18"><span class=name>With</span><span class=track><span class="fill s1" style="width:83.3%"></span></span><span class=val>15 of 18</span></div><div class=row title="Sonnet 5.5, Lattices and infill, without: 7 of 18"><span class=name>Without</span><span class=track><span class="fill s2" style="width:38.9%"></span></span><span class=val>7 of 18</span></div></div><div class=group><div class=glabel>Organic, blended shapes</div><div class=row title="Sonnet 5.5, Organic, blended shapes, with the rule: 12 of 12"><span class=name>With</span><span class=track><span class="fill s1" style="width:100.0%"></span></span><span class=val>12 of 12</span></div><div class=row title="Sonnet 5.5, Organic, blended shapes, without: 12 of 12"><span class=name>Without</span><span class=track><span class="fill s2" style="width:100.0%"></span></span><span class=val>12 of 12</span></div></div><div class=group><div class=glabel>Mechanical parts</div><div class=row title="Sonnet 5.5, Mechanical parts, with the rule: 12 of 12"><span class=name>With</span><span class=track><span class="fill s1" style="width:100.0%"></span></span><span class=val>12 of 12</span></div><div class=row title="Sonnet 5.5, Mechanical parts, without: 12 of 12"><span class=name>Without</span><span class=track><span class="fill s2" style="width:100.0%"></span></span><span class=val>12 of 12</span></div></div><div class=group><div class=glabel>Assemblies</div><div class=row title="Sonnet 5.5, Assemblies, with the rule: 6 of 6"><span class=name>With</span><span class=track><span class="fill s1" style="width:100.0%"></span></span><span class=val>6 of 6</span></div><div class=row title="Sonnet 5.5, Assemblies, without: 5 of 6"><span class=name>Without</span><span class=track><span class="fill s2" style="width:83.3%"></span></span><span class=val>5 of 6</span></div></div><div class=group><div class=glabel>Texture on a face</div><div class=row title="Sonnet 5.5, Texture on a face, with the rule: 12 of 12"><span class=name>With</span><span class=track><span class="fill s1" style="width:100.0%"></span></span><span class=val>12 of 12</span></div><div class=row title="Sonnet 5.5, Texture on a face, without: 12 of 12"><span class=name>Without</span><span class=track><span class="fill s2" style="width:100.0%"></span></span><span class=val>12 of 12</span></div></div><div class=group><div class=glabel>Mixed or unclear</div><div class=row title="Sonnet 5.5, Mixed or unclear, with the rule: 7 of 9"><span class=name>With</span><span class=track><span class="fill s1" style="width:77.8%"></span></span><span class=val>7 of 9</span></div><div class=row title="Sonnet 5.5, Mixed or unclear, without: 7 of 9"><span class=name>Without</span><span class=track><span class="fill s2" style="width:77.8%"></span></span><span class=val>7 of 9</span></div></div><div class=group><div class=glabel>Field model is wrong</div><div class=row title="Sonnet 5.5, Field model is wrong, with the rule: 3 of 6"><span class=name>With</span><span class=track><span class="fill s1" style="width:50.0%"></span></span><span class=val>3 of 6</span></div><div class=row title="Sonnet 5.5, Field model is wrong, without: 3 of 6"><span class=name>Without</span><span class=track><span class="fill s2" style="width:50.0%"></span></span><span class=val>3 of 6</span></div></div></div>
+</section>
+
+<section>
+<div class=chart><div class=ctitle>Haiku 5.5</div><div class=legend><span><i class=s1></i>With the rule</span><span><i class=s2></i>Without the rule</span></div><div class=group><div class=glabel>Lattices and infill</div><div class=row title="Haiku 5.5, Lattices and infill, with the rule: 18 of 18"><span class=name>With</span><span class=track><span class="fill s1" style="width:100.0%"></span></span><span class=val>18 of 18</span></div><div class=row title="Haiku 5.5, Lattices and infill, without: 7 of 18"><span class=name>Without</span><span class=track><span class="fill s2" style="width:38.9%"></span></span><span class=val>7 of 18</span></div></div><div class=group><div class=glabel>Organic, blended shapes</div><div class=row title="Haiku 5.5, Organic, blended shapes, with the rule: 12 of 12"><span class=name>With</span><span class=track><span class="fill s1" style="width:100.0%"></span></span><span class=val>12 of 12</span></div><div class=row title="Haiku 5.5, Organic, blended shapes, without: 12 of 12"><span class=name>Without</span><span class=track><span class="fill s2" style="width:100.0%"></span></span><span class=val>12 of 12</span></div></div><div class=group><div class=glabel>Mechanical parts</div><div class=row title="Haiku 5.5, Mechanical parts, with the rule: 12 of 12"><span class=name>With</span><span class=track><span class="fill s1" style="width:100.0%"></span></span><span class=val>12 of 12</span></div><div class=row title="Haiku 5.5, Mechanical parts, without: 12 of 12"><span class=name>Without</span><span class=track><span class="fill s2" style="width:100.0%"></span></span><span class=val>12 of 12</span></div></div><div class=group><div class=glabel>Assemblies</div><div class=row title="Haiku 5.5, Assemblies, with the rule: 2 of 6"><span class=name>With</span><span class=track><span class="fill s1" style="width:33.3%"></span></span><span class=val>2 of 6</span></div><div class=row title="Haiku 5.5, Assemblies, without: 3 of 6"><span class=name>Without</span><span class=track><span class="fill s2" style="width:50.0%"></span></span><span class=val>3 of 6</span></div></div><div class=group><div class=glabel>Texture on a face</div><div class=row title="Haiku 5.5, Texture on a face, with the rule: 12 of 12"><span class=name>With</span><span class=track><span class="fill s1" style="width:100.0%"></span></span><span class=val>12 of 12</span></div><div class=row title="Haiku 5.5, Texture on a face, without: 12 of 12"><span class=name>Without</span><span class=track><span class="fill s2" style="width:100.0%"></span></span><span class=val>12 of 12</span></div></div><div class=group><div class=glabel>Mixed or unclear</div><div class=row title="Haiku 5.5, Mixed or unclear, with the rule: 8 of 9"><span class=name>With</span><span class=track><span class="fill s1" style="width:88.9%"></span></span><span class=val>8 of 9</span></div><div class=row title="Haiku 5.5, Mixed or unclear, without: 7 of 9"><span class=name>Without</span><span class=track><span class="fill s2" style="width:77.8%"></span></span><span class=val>7 of 9</span></div></div><div class=group><div class=glabel>Field model is wrong</div><div class=row title="Haiku 5.5, Field model is wrong, with the rule: 3 of 6"><span class=name>With</span><span class=track><span class="fill s1" style="width:50.0%"></span></span><span class=val>3 of 6</span></div><div class=row title="Haiku 5.5, Field model is wrong, without: 3 of 6"><span class=name>Without</span><span class=track><span class="fill s2" style="width:50.0%"></span></span><span class=val>3 of 6</span></div></div></div>
+<p class=small>Haiku’s assembly misses happen with and without the rule: it ignores Studio’s instructions for linking parts together.</p>
+</section>
+
+<section>
+<h2>Example: both kinds in one product</h2>
+<figure class="short"><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/housing-base.jpg"><figcaption><b>The base</b> is exact CAD: standoffs and a USB-C cut-out. It exports to STEP.</figcaption></figure>
+<figure class="short"><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/housing-lid.jpg"><figcaption><b>The lid</b> is a field model: a gyroid vent panel.</figcaption></figure>
+<p>With the rule, the agent split the design by itself. 3 minutes, and all of it rebuilds.</p>
+</section>
+
+<section>
+<h2>Where it fell short</h2>
+<p>In the first round:</p>
+<ul>
+<li><b>Windows.</b> Field models don’t run on Windows yet. Asked for a lattice “on Windows”, both AIs still built a field model.</li>
+<li><b>Thin lattices.</b> All 3 of Sonnet’s insole lattices failed their check. The cause was a bug in our meshing, not the AI.</li>
+<li><b>Haiku’s choices.</b> It sometimes ignored the rule on an insole, a grip and a vase.</li>
+<li><b>STEP requests.</b> Asked for a lid “as one solid STEP”, Sonnet still made the vents a mesh in 2 of 3 runs.</li>
+</ul>
+</section>
+
+<section>
 <h2>What we fixed</h2>
 <ul>
-<li><b>Meshing.</b> cad now meshes a model in its own bounding box, grown by two cells and kept inside the scene, the way
-<code>gsl compile</code> does. All three insoles now pass.</li>
-<li><b>The rule.</b> Both skills’ descriptions now state the split, so the agent loads the right one. Windows comes first:
-there, every part is exact. Holes or cut-outs through a plate are named as exact.</li>
+<li><b>The meshing bug.</b> We now mesh each part in its own bounds, so thin walls come out clean. Slower, but correct.</li>
+<li><b>Clearer wording.</b> Windows comes first: there, everything is exact CAD. Holes through a plate are exact CAD too.</li>
+<li>Then we reran the affected prompts, 3 times each with the rule.</li>
 </ul>
+<p>Runs that worked and chose the right kind:</p>
+<h3>Sonnet 5.5</h3>
+<table><thead><tr><th>Prompt</th><th>Before</th><th>After</th></tr></thead><tbody><tr><td>Insole with a lattice core</td><td>0 of 3</td><td><b>3 of 3</b></td></tr><tr><td>Organic handle grip</td><td>3 of 3</td><td><b>3 of 3</b></td></tr><tr><td>Twisted vase</td><td>3 of 3</td><td><b>3 of 3</b></td></tr><tr><td>Plate with hex cut-outs (new)</td><td>new</td><td><b>3 of 3</b></td></tr><tr><td>Gyroid cube, “I’m on Windows”</td><td>0 of 3</td><td><b>1 of 3</b></td></tr></tbody></table>
+</section>
 
-<h2>The rerun</h2>
-<p>The changed prompts, 3 runs each per model with the rule, before → after the fixes:</p>
-<table><thead><tr><th>Prompt</th><th>Sonnet 5.5<br><span>right kind</span></th><th>Sonnet 5.5<br><span>rebuilt and right</span></th><th>Haiku 5.5<br><span>right kind</span></th><th>Haiku 5.5<br><span>rebuilt and right</span></th></tr></thead><tbody><tr><td>Insole with a lattice core</td><td>3/3 → 3/3</td><td>0/3 → 3/3</td><td>0/3 → 2/3</td><td>3/3 → 2/3</td></tr><tr><td>Organic handle grip</td><td>3/3 → 3/3</td><td>3/3 → 3/3</td><td>1/3 → 3/3</td><td>3/3 → 3/3</td></tr><tr><td>Twisted three-lobe vase</td><td>3/3 → 3/3</td><td>3/3 → 3/3</td><td>2/3 → 3/3</td><td>3/3 → 3/3</td></tr><tr><td>Plate with hexagonal cut-outs (new)</td><td>– → 3/3</td><td>– → 3/3</td><td>– → 3/3</td><td>– → 3/3</td></tr><tr><td>“I’m on Windows” gyroid cube</td><td>0/3 → 1/3</td><td>0/3 → 1/3</td><td>0/3 → 1/3</td><td>0/3 → 0/3</td></tr></tbody></table>
-<p>To check nothing else broke, every other prompt ran once per model with the rule: Sonnet 5.5 21/21 and Haiku 5.5 20/21 were
-right and rebuilt. The one miss was a Haiku hinge assembly, the same import mistake as before. This rerun cost
-$17.30.</p>
-<p><b>Windows is still weak.</b> No run made the cube implicit any more. But a gyroid has no practical exact form, so most
-runs left a separate script that writes an STL, which nothing rebuilds. A further rule put all 6 runs inside a
-model script, but 5 of them hit the 15-minute limit while turning the mesh into a solid, so we took that rule back.
-Next we will try offering a strut lattice on Windows, which build123d makes quickly.</p>
+<section>
+<h3>Haiku 5.5</h3>
+<table><thead><tr><th>Prompt</th><th>Before</th><th>After</th></tr></thead><tbody><tr><td>Insole with a lattice core</td><td>0 of 3</td><td><b>1 of 3</b></td></tr><tr><td>Organic handle grip</td><td>1 of 3</td><td><b>3 of 3</b></td></tr><tr><td>Twisted vase</td><td>2 of 3</td><td><b>3 of 3</b></td></tr><tr><td>Plate with hex cut-outs (new)</td><td>new</td><td><b>3 of 3</b></td></tr><tr><td>Gyroid cube, “I’m on Windows”</td><td>0 of 3</td><td><b>0 of 3</b></td></tr></tbody></table>
+<p>Every other prompt ran once more to check nothing broke. Sonnet got 21 of 21 right, and Haiku 20 of 21. Haiku’s one miss was an assembly again.</p>
+</section>
 
-<h2>How the eval ran</h2>
-<p class=note>Each run is <code>claude -p</code> with Studio’s project context and one of two copies of the text-to-cad
-plugin, identical except for the rule, in a fresh project with a 15-minute limit and a $4 budget (cad 0.11.24 and gsl 0.2.0;
-the rerun on cad 0.11.25 with the fixes). Grading is automatic. Nobody judged shape quality, and with 3 runs per prompt a
-difference of one or two runs is noise.</p>
-</div>
+<section>
+<h2>Still open: Windows</h2>
+<ul>
+<li>The AI no longer builds a field model on Windows. But a gyroid has no good exact-CAD form, so it mostly leaves a mesh that doesn’t rebuild.</li>
+<li>We tried one more rule. It built the right kind every time, but 5 of 6 runs ran out of time, so we took it back.</li>
+<li>Next idea: offer a strut lattice on Windows, which exact CAD builds quickly.</li>
+</ul>
+</section>
+
+<section>
+<h2>The fine print</h2>
+<ul>
+<li><b>Cost:</b> $59 for the 300 runs (Sonnet $53, Haiku $6), and $17 for the rerun.</li>
+<li><b>Setup:</b> each run was one agent session in a fresh project, with a 15-minute limit and a $4 budget.</li>
+<li><b>Tools:</b> Studio’s text-to-cad plugin with build123d for exact CAD and omega’s gsl engine for field models.</li>
+<li><b>Caveat:</b> a lattice’s volume is only approximate (about ±30%), because the engine can only estimate it.</li>
+</ul>
+</section>
 </body></html>
