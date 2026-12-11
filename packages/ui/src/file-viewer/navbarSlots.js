@@ -28,6 +28,7 @@ export const NavbarViewSlotContext = createContext(/** @type {HTMLElement | null
 export const useNavbarViewSlot = () => useContext(NavbarViewSlotContext);
 
 /**
+/**
  * Whether the file viewer draws the file's navbar: true under it, false where the host asks for the view alone
  * (`chrome: "bare"`, Studio's), and null outside a file viewer. A view the viewer draws with no navbar ends its strip
  * with what the navbar would hold: Display and Preview (`useNavbarViewControls`), and the panel's toggle (`ViewFrame.jsx`).
@@ -37,3 +38,19 @@ export const NavbarShownContext = createContext(/** @type {boolean | null} */ (n
 
 /** Whether the file's navbar is drawn: true, false (the view alone), or null outside a file viewer. */
 export const useNavbarShown = () => useContext(NavbarShownContext);
+
+/**
+ * A view control as a row of a phone's ⋯ menu (`navigation/ViewerNavbar.jsx`), where the row has no room for its
+ * button: its name, its icon, what it does, and whether it can now.
+ * @typedef {{ id: string, label: string, icon: import("react").ReactNode, onSelect: () => void, disabled?: boolean }} NavbarViewRow
+ */
+
+/**
+ * Where a phone's view puts its view controls instead of the view slot: a function the view on screen hands its rows to
+ * (`renderers/kit/shell/NavbarViewControls.jsx`), and an empty list as it goes; null where there is no navbar.
+ */
+/** @type {import("react").Context<((rows: readonly NavbarViewRow[]) => void) | null>} */
+export const NavbarViewRowsContext = createContext(/** @type {((rows: readonly NavbarViewRow[]) => void) | null} */ (null));
+
+/** Where a phone's view hands its view controls as ⋯ rows, or null where there is no navbar. */
+export const useNavbarViewRows = () => useContext(NavbarViewRowsContext);

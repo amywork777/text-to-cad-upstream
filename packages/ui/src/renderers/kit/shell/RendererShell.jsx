@@ -391,7 +391,8 @@ export default function RendererShell({ shell, tools, toolPanels = null, subTool
     gates: frame.displayGates, defaults: frame.grid?.global ? { ...DISPLAY_DEFAULTS, grid: undefined } : DISPLAY_DEFAULTS, t, used: controls.used }) : [];
   const display = useDisplaySettings({ groups: displayGroupsStudio, onReset: frame.resetDisplay, disabled: shell.idle,
     closeKey: frame.modelKey, closed: previewing });
-  const viewSettings = viewControls && inNavbar ? <NavbarViewControls>
+  // On a phone the navbar has no room for the buttons: Display and Preview are its ⋯ menu's first rows.
+  const viewSettings = viewControls && inNavbar ? <NavbarViewControls rows={[display.stripView, previewFrame.navbarRow].filter(Boolean)}>
     {display.navbarButton}
     {previewFrame.navbarButton}
   </NavbarViewControls> : null;
@@ -463,7 +464,7 @@ export default function RendererShell({ shell, tools, toolPanels = null, subTool
           idle={previewIdle} scheme={previewScheme} /> : null}
       </>}
       loading={frame.presentationState?.file === frame.modelKey && frame.presentationState?.covering ? null : frame.loading}
-      // The card: the file as the alert names it (the catalog's absolute path), which Report Issue keeps out of its issue.
+      // The card: the file as the alert names it (the catalog's absolute path), which Report bug keeps out of its report.
       alert={{ alert: frame.viewerAlert, hasContent, dismissed: alertDismissal.dismissed, onDismiss: alertDismissal.dismiss,
         onReload: view.reload, file: frame.modelKey || view.file?.path,
         // What a renderer lists under the alert it raised itself (a result's findings).

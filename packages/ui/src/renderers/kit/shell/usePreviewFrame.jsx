@@ -55,8 +55,9 @@ function ViewControl({ label, disabled = false, tooltipSide = "top", onClick, ch
  *   (`usePreviewIdle` over `hostElement`).
  * - **Preview's view**, the frame's underlay: `View` (`PreviewView.jsx`, or a view's own around it) mounted while
  *   Preview is up, handed `view`, the scene to draw (`desired`), `viewRef` and the Orbit.
- * - **The Preview button**, a play triangle (`PreviewIcon.jsx`): the navbar's (`navbarButton`, its view control), and
- *   the strip's last entry where there is no navbar (`stripView`: its tile, and its row of a phone's More).
+ * - **The Preview button**, a play triangle (`PreviewIcon.jsx`): the navbar's (`navbarButton`, its view control), a
+ *   phone's ⋯ menu's first row (`navbarRow`), and the strip's last entry where there is no navbar (`stripView`: its tile,
+ *   and its row of a phone's More).
  *
  * @param {object} options
  * @param {boolean} options.previewing  The one presentation state.
@@ -206,10 +207,12 @@ export function usePreviewFrame({ previewing, setPreviewing, modelKey, fileView,
   </ToolbarButton>;
   const stripView = { id: "preview", label: t("preview.label"), icon: <PreviewIcon />, disabled, onSelect: enter,
     tile: <ViewControl label={t("preview.label")} disabled={disabled} onClick={enter}><PreviewIcon /></ViewControl> };
+  // The same, as a phone's ⋯ menu's row (`NavbarViewControls.jsx`'s `rows`).
+  const navbarRow = { id: "preview", label: t("preview.label"), icon: <PreviewIcon />, onSelect: enter, disabled: Boolean(disabled) };
   return {
     previewing, enter, leave, idle, scheme,
     // `ViewFrame.jsx`'s props.
     frame: { previewing, preview, underlay, overlays },
-    navbarButton, stripView
+    navbarButton, navbarRow, stripView
   };
 }
