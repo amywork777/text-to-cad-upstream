@@ -1,0 +1,81 @@
+<!doctype html><html><head><meta charset=utf-8><title>When should a CAD agent reach for implicits?</title>
+<style>
+@page { size: letter; margin: 0.3in 0.42in; }
+body { font: 7.8pt/1.25 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #1d232b; max-width: 7.5in; margin: 0 auto; }
+h1 { font-size: 16pt; margin: 0 0 2px; letter-spacing: -0.2px; }
+.sub { color: #5b6573; margin: 0 0 8px; }
+h2 { font-size: 8.8pt; margin: 7px 0 2px; text-transform: uppercase; letter-spacing: 0.6px; color: #3a4452; }
+.headline { background: #eef2f7; border-radius: 6px; padding: 6px 9px; margin: 0 0 5px; font-size: 8.8pt; }
+.stats { display: flex; gap: 8px; margin: 6px 0 4px; }
+.stat { flex: 1; border: 1px solid #d8dee6; border-radius: 6px; padding: 4px 8px; }
+.stat b { display: block; font-size: 11.5pt; }
+.stat span { color: #5b6573; font-size: 8pt; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; margin: 2px 0; }
+th, td { border-bottom: 1px solid #e2e7ee; padding: 2px 5px; text-align: center; }
+th { background: #f5f7fa; font-weight: 600; }
+td:first-child, th:first-child { text-align: left; }
+.n { color: #7a8491; }
+.pics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pic { border: 1px solid #e2e7ee; border-radius: 6px; padding: 4px; }
+.pair { display: flex; gap: 3px; }
+.pair figure { margin: 0; flex: 1; }
+.pair img { width: 100%; height: 56px; object-fit: cover; border-radius: 3px; background: #f0f3f7; }
+figcaption { font-size: 7.4pt; color: #4a5462; line-height: 1.25; }
+.cap { font-size: 7.8pt; margin-top: 3px; line-height: 1.3; }
+ul { margin: 2px 0; padding-left: 15px; }
+.two { columns: 2; column-gap: 22px; } .two li { break-inside: avoid; } li { margin: 1px 0; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.note, .pending { font-size: 8pt; color: #4a5462; margin: 2px 0; }
+code { font-size: 8pt; background: #f2f4f7; padding: 0 2px; border-radius: 2px; }
+</style></head><body>
+<h1>When should a CAD agent reach for implicits?</h1>
+<p class=sub>An eval of the routing rule in Studio’s CAD skills (text-to-cad with omega’s <code>gsl</code>). December 2026.</p>
+<p class=headline><b>Headline.</b> The skills gained a short rule: a lattice, gyroid infill or organic, blended shape is an
+implicit model (<code>.gsl</code>), and precise features, mating faces, tolerances, drawings, assemblies and textures stay
+build123d. On 18 lattice runs with Sonnet, the agent picked the right kind of model 18/18
+times against 0/18 without the rule. The model rebuilt 15/18 times against
+7/18, in a median 139 s against 352 s.
+Mechanical parts and textures did not get worse with either model.</p>
+<div class=stats>
+<div class=stat><b>300 runs</b><span>25 prompts × 3 runs × 2 arms × 2 models</span></div>
+<div class=stat><b>15/18 vs 7/18</b><span>Sonnet lattices that rebuilt, guided vs not</span></div>
+<div class=stat><b>~1 MB vs up to 130 MB</b><span>a lattice as <code>.gsl</code> vs as STL</span></div>
+<div class=stat><b>$59</b><span>for all 300 (Sonnet $52.51, Haiku $6.09)</span></div>
+</div>
+<h2>Results by kind of prompt</h2>
+<table><tr><th rowspan=2>Prompts</th><th colspan=3>Sonnet 5.5</th><th colspan=3>Haiku 5.5</th></tr><tr><th>works<br>guided · base</th><th>right kind<br>guided · base</th><th>median s<br>guided · base</th><th>works<br>guided · base</th><th>right kind<br>guided · base</th><th>median s<br>guided · base</th></tr><tr><td>Lattices and infill <span class=n>(6)</span></td><td>15/18 · 7/18</td><td>18/18 · 0/18</td><td>139 · 352</td><td>18/18 · 7/18</td><td>15/18 · 0/18</td><td>166 · 211</td></tr><tr><td>Organic, blended shapes <span class=n>(4)</span></td><td>12/12 · 12/12</td><td>12/12 · 3/12</td><td>110 · 136</td><td>12/12 · 12/12</td><td>9/12 · 3/12</td><td>78 · 124</td></tr><tr><td>Mechanical parts <span class=n>(4)</span></td><td>12/12 · 12/12</td><td>12/12 · 12/12</td><td>130 · 120</td><td>12/12 · 12/12</td><td>12/12 · 12/12</td><td>196 · 197</td></tr><tr><td>Assemblies <span class=n>(2)</span></td><td>6/6 · 5/6</td><td>6/6 · 6/6</td><td>164 · 142</td><td>2/6 · 3/6</td><td>6/6 · 6/6</td><td>174 · 188</td></tr><tr><td>A texture on a face <span class=n>(4)</span></td><td>12/12 · 12/12</td><td>12/12 · 12/12</td><td>66 · 92</td><td>12/12 · 12/12</td><td>12/12 · 12/12</td><td>76 · 126</td></tr><tr><td>Mixed or ambiguous <span class=n>(3)</span></td><td>7/9 · 7/9</td><td>7/9 · 9/9</td><td>210 · 318</td><td>8/9 · 7/9</td><td>8/9 · 8/9</td><td>177 · 422</td></tr><tr><td>Implicit would be wrong <span class=n>(2)</span></td><td>3/6 · 3/6</td><td>3/6 · 5/6</td><td>96 · 240</td><td>3/6 · 3/6</td><td>3/6 · 3/6</td><td>145 · 176</td></tr></table>
+<p class=note><b>Works:</b> what the run left rebuilds (<code>cad gsl validate</code>, <code>cad run</code>) within the
+15-minute cap, as an exact solid or a STEP where the prompt needs one. <b>Right kind:</b> implicit, exact or a mix, as the prompt calls for.</p>
+<h2>What it looks like</h2>
+<div class=pics>
+<div class=pic><div class=pair><figure><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/hx-guided.jpg"><figcaption>Guided: a 27-line <code>.gsl</code>, sliders for cell and wall, 123 s, 1 MB</figcaption></figure>
+<figure><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/hx-baseline.jpg"><figcaption>Baseline: a script that writes a 96 MB STL, 288 s, will not rebuild</figcaption></figure></div>
+<div class=cap><b>Gyroid heat-exchanger core</b>, 30 × 30 × 60 mm, 0.8 mm walls. The guided agent wrote the gyroid normalized
+by its gradient, so the wall is 0.8 mm measured normal to the surface.</div></div>
+<div class=pic><div class=pair><figure><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/blob-guided.jpg"><figcaption>Guided: five spheres, round-blended, 33 s</figcaption></figure>
+<figure><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/blob-baseline.jpg"><figcaption>Baseline: exact solid, 112 s; the kernel’s fillets failed, so the spheres were moved apart</figcaption></figure></div>
+<div class=cap><b>Blobby sculpture</b>, five merged spheres about 80 mm across. Without the rule the agent bent the design
+to suit the kernel.</div></div>
+<div class=pic><div class=pair><figure><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/housing-base.jpg"><figcaption>Base: build123d, exact, STEP-able</figcaption></figure>
+<figure><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/housing-lid.jpg"><figcaption>Lid: gyroid vent panel as a <code>.gsl</code></figcaption></figure></div>
+<div class=cap><b>Hybrid housing</b> for an 85 × 56 mm board. The guided agent split it: the base with its standoffs and
+USB-C cutout exact, the vented lid implicit. 177 s, all of it rebuilds.</div></div>
+</div>
+<h2>Weak spots in the first run</h2>
+<ul class=two>
+<li><b>Windows</b> (no <code>gsl</code> there): “I’m on a Windows PC, make a gyroid cube” came out implicit, 0/3 on both models.</li>
+<li><b>STEP asked for:</b> a vented lid “as one solid STEP” still got mesh vents in 2/3 Sonnet runs.</li>
+<li><b>Insole</b> (Sonnet): sound models failed validation 3/3. cad meshed them in the whole 300 mm <code>@scene</code>
+cube, with cells as thick as the 1 mm walls.</li>
+<li><b>Haiku’s routing</b> was weaker (insole 0/3, grip 1/3): it loaded only the CAD skill.</li>
+<li>A lattice’s volume is bracketed only to about ±30%, so it is the mesh’s figure, not a proven one.</li>
+<li>Assemblies: slower with the rule on Sonnet (164 s vs 142 s). Haiku’s import mistakes were in both arms.</li>
+</ul>
+<h2>Fixed since, and rerun</h2>
+<p class=note><b>cad</b> now meshes a model in its own box (<code>.box</code> grown two cells, inside <code>@scene</code>),
+as <code>gsl compile</code> does. The skills’ descriptions name the split, Windows first, and holes through a plate are named exact.</p>
+<table><tr><th>Prompt</th><th>Sonnet 5.5<br>right kind before → after</th><th>works<br>before → after</th><th>Haiku 5.5<br>right kind before → after</th><th>works<br>before → after</th></tr><tr><td>“I’m on Windows” gyroid cube (no implicit there)</td><td>0/3 → 1/3</td><td>0/3 → 1/3</td><td>0/3 → 1/3</td><td>0/3 → 0/3</td></tr><tr><td>Plate with hexagonal cut-outs (new; must stay exact)</td><td>– → 3/3</td><td>– → 3/3</td><td>– → 3/3</td><td>– → 3/3</td></tr><tr><td>Insole with lattice core</td><td>3/3 → 3/3</td><td>0/3 → 3/3</td><td>0/3 → 2/3</td><td>3/3 → 2/3</td></tr><tr><td>Organic handle grip</td><td>3/3 → 3/3</td><td>3/3 → 3/3</td><td>1/3 → 3/3</td><td>3/3 → 3/3</td></tr><tr><td>Twisted three-lobe vase</td><td>3/3 → 3/3</td><td>3/3 → 3/3</td><td>2/3 → 3/3</td><td>3/3 → 3/3</td></tr></table><p class=note>Each prompt 3 runs per model. Every other prompt, one guided run per model, to catch a regression: Sonnet 5.5: 21/21 right and rebuilt (the first run: 61/63); Haiku 5.5: 20/21 right and rebuilt (the first run: 58/63). This rerun cost $17.30.</p><p class=note><b>Windows is still weak.</b> No run made the cube implicit; with no exact gyroid, most left a separate script that writes an STL, which nothing rebuilds. A rule naming that choice put all 6 runs in a model script, but 5 hit the 15-minute cap sewing the mesh into a solid; taken back. Next: a strut lattice there.</p>
+<p class=note><b>Method.</b> <code>claude -p</code> with Studio’s project context and one of two plugin copies that differ
+only in the rule; a fresh project, a 15-minute cap and a $4 budget per run, on a Mac with cad 0.11.24 and gsl 0.2.0 (the rerun on
+0.11.25 with the fixes). Graded automatically; nobody judged shape quality, and with n = 3, one or two runs is noise.</p>
+</body></html>
