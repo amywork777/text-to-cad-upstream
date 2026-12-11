@@ -36,10 +36,8 @@ Files are exports, written when asked.
 
 Whether a part holds under load is the fea skill's; a robot description, the robot-simulation skill's.
 
-On Windows, whether the platform or the person says so, there is no implicit model: make every part a model
-script that `cad run` builds, a lattice or an organic shape too, and say an implicit model needs macOS or Linux. A
-gyroid has no exact form, so its model's body may mesh the field and sew the mesh into a solid; never leave a
-separate script that writes a mesh, which nothing rebuilds and the model's page cannot show. Elsewhere, make a
+On Windows, whether the platform or the person says so, there is no implicit model: make every part in
+build123d, a lattice or an organic shape too, and say an implicit model needs macOS or Linux. Elsewhere, make a
 lattice, gyroid infill or organic, blended shape as an implicit model (a `.gsl`, the implicits skill's: load it),
 and keep precise mechanical features, mating faces, toleranced dimensions, drawings, assemblies, a texture on a
 face and a pattern of holes or cut-outs through a plate or sheet in build123d. One design may mix them, the exact
