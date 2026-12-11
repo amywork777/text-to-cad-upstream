@@ -29,7 +29,11 @@ p { margin: 0 0 8px; }
 figure { margin: 0; break-inside: avoid; }
 figure img { width: 100%; aspect-ratio: 1 / 1; object-fit: contain; display: block; border-radius: 8px; background: #f0f3f7; }
 .pair img { aspect-ratio: 4 / 5; }
-.hero .pair img { aspect-ratio: 3 / 5; }
+.hero .pair img { aspect-ratio: 1 / 1; }
+.wide .pair img { aspect-ratio: 4 / 3; }
+.explain { background: var(--tint); border-radius: 10px; padding: 10px 12px; margin: 6px 0 12px; font-size: 11pt; line-height: 1.35; }
+.explain p { margin: 0 0 5px; } .explain p:last-child { margin: 0; }
+.grid img { aspect-ratio: 4 / 3 !important; }
 figcaption { font-size: 11pt; color: var(--muted); margin-top: 4px; line-height: 1.3; }
 figcaption b { display: block; color: var(--text); }
 b.w::before, b.wo::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: 0; }
@@ -46,57 +50,44 @@ ul { margin: 0 0 10px; padding-left: 1.1em; } li { margin: 0 0 6px; }
 
 <section>
 <h1>One rule, better CAD parts</h1>
-<p class=lead>Our AI CAD agent now knows when to draw a shape as a formula instead of exact CAD.</p>
-<div class="ex hero"><h3>Same prompt: a gyroid heat exchanger</h3><div class=pair><figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/hx-guided.jpg"><figcaption><b class=w>With the rule</b> 27-line file, 1 MB, 2 min.</figcaption></figure><figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/hx-baseline.jpg"><figcaption><b class=wo>Without</b> 96 MB mesh, 5 min. Won’t rebuild.</figcaption></figure></div></div>
+<div class=explain>
+<p><b>What we tested:</b> Studio’s AI agent designing 3D parts from a one-line request.</p>
+<p><b>The rule, in short:</b> “Make lattices, gyroid infill and organic, blended shapes as a <i>field model</i> (a shape written as a formula); keep precise features, mating faces, drawings and assemblies in <i>exact CAD</i>.”</p>
+<p><b>With vs without:</b> the same 25 requests, run with that rule in the agent’s instructions and without it.</p>
+</div>
+<div class="ex hero"><h3>Same request: a gyroid heat exchanger</h3><div class=pair><figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/hx-guided.jpg"><figcaption><b class=w>With the rule</b> Field model. 1 MB, 2 min.</figcaption></figure><figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/hx-baseline.jpg"><figcaption><b class=wo>Without</b> 96 MB mesh, 5 min. Won’t rebuild.</figcaption></figure></div></div>
 <div class=stat><span class=w>33 of 36</span> <span class=vs>vs</span> <span class=wo>14 of 36</span>
 <div class=small>lattice parts that worked, with the rule vs without</div></div>
 </section>
 
 <section>
-<div class="ex "><h3>Blobby sculpture</h3><div class=pair><figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/blob-guided.jpg"><figcaption><b class=w>With the rule</b> Smooth blends, 33 s.</figcaption></figure><figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/blob-baseline.jpg"><figcaption><b class=wo>Without</b> Joins wouldn’t round, so it pulled the spheres apart.</figcaption></figure></div></div>
-<div class="ex "><h3>Bike bottle cage</h3><div class=pair><figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/cage-guided.jpg"><figcaption><b class=w>With the rule</b> Organic struts, 3 min.</figcaption></figure><figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/cage-baseline.jpg"><figcaption><b class=wo>Without</b> Slotted sheet, 10 min.</figcaption></figure></div></div>
+<div class="ex wide"><h3>Blobby sculpture</h3><div class=pair><figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/blob-guided.jpg"><figcaption><b class=w>With the rule</b> Smooth blends, 33 s.</figcaption></figure><figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/blob-baseline.jpg"><figcaption><b class=wo>Without</b> Joins wouldn’t round, so it pulled the spheres apart.</figcaption></figure></div></div>
+<div class="ex wide"><h3>Bike bottle cage</h3><div class=pair><figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/cage-guided.jpg"><figcaption><b class=w>With the rule</b> Organic struts, 3 min.</figcaption></figure><figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/cage-baseline.jpg"><figcaption><b class=wo>Without</b> Slotted sheet, 10 min.</figcaption></figure></div></div>
+<div class="ex wide"><h3>Shoe insole</h3><div class=pair><figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/insole-guided.jpg"><figcaption><b class=w>With the rule</b> Lattice pads under heel and forefoot.</figcaption></figure><figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/insole-baseline.jpg"><figcaption><b class=wo>Without</b> Honeycomb cut into a solid, 7 min.</figcaption></figure></div></div>
 </section>
 
 <section>
 <h2>Lattice parts that worked</h2>
 <div class=chart><div class=legend><span><i class=s1></i>With the rule</span><span><i class=s2></i>Without the rule</span></div><div class=group><div class=glabel>Sonnet 5.5</div><div class=row title="Sonnet 5.5, with the rule: 15 of 18"><span class=name>With</span><span class=track><span class="fill s1" style="width:83.3%"></span></span><span class=val>15 of 18</span></div><div class=row title="Sonnet 5.5, without: 7 of 18"><span class=name>Without</span><span class=track><span class="fill s2" style="width:38.9%"></span></span><span class=val>7 of 18</span></div></div><div class=group><div class=glabel>Haiku 5.5</div><div class=row title="Haiku 5.5, with the rule: 18 of 18"><span class=name>With</span><span class=track><span class="fill s1" style="width:100.0%"></span></span><span class=val>18 of 18</span></div><div class=row title="Haiku 5.5, without: 7 of 18"><span class=name>Without</span><span class=track><span class="fill s2" style="width:38.9%"></span></span><span class=val>7 of 18</span></div></div></div>
-<h2>Every kind of prompt</h2>
-<p class=small>Both AIs together. Only lattices changed much.</p>
+<h2>Every kind of request</h2>
+<p class=small>Both AIs together. Only lattices changed much. “Worked” = rebuilds from its file in 15 min, as exact CAD where needed.</p>
 <div class=chart><div class=group><div class=glabel>Lattices and infill</div><div class=row title="Lattices and infill, with the rule: 33 of 36"><span class=name>With</span><span class=track><span class="fill s1" style="width:91.7%"></span></span><span class=val>33 of 36</span></div><div class=row title="Lattices and infill, without: 14 of 36"><span class=name>Without</span><span class=track><span class="fill s2" style="width:38.9%"></span></span><span class=val>14 of 36</span></div></div><div class=group><div class=glabel>Organic, blended shapes</div><div class=row title="Organic, blended shapes, with the rule: 24 of 24"><span class=name>With</span><span class=track><span class="fill s1" style="width:100.0%"></span></span><span class=val>24 of 24</span></div><div class=row title="Organic, blended shapes, without: 24 of 24"><span class=name>Without</span><span class=track><span class="fill s2" style="width:100.0%"></span></span><span class=val>24 of 24</span></div></div><div class=group><div class=glabel>Mechanical parts</div><div class=row title="Mechanical parts, with the rule: 24 of 24"><span class=name>With</span><span class=track><span class="fill s1" style="width:100.0%"></span></span><span class=val>24 of 24</span></div><div class=row title="Mechanical parts, without: 24 of 24"><span class=name>Without</span><span class=track><span class="fill s2" style="width:100.0%"></span></span><span class=val>24 of 24</span></div></div><div class=group><div class=glabel>Assemblies</div><div class=row title="Assemblies, with the rule: 8 of 12"><span class=name>With</span><span class=track><span class="fill s1" style="width:66.7%"></span></span><span class=val>8 of 12</span></div><div class=row title="Assemblies, without: 8 of 12"><span class=name>Without</span><span class=track><span class="fill s2" style="width:66.7%"></span></span><span class=val>8 of 12</span></div></div><div class=group><div class=glabel>Texture on a face</div><div class=row title="Texture on a face, with the rule: 24 of 24"><span class=name>With</span><span class=track><span class="fill s1" style="width:100.0%"></span></span><span class=val>24 of 24</span></div><div class=row title="Texture on a face, without: 24 of 24"><span class=name>Without</span><span class=track><span class="fill s2" style="width:100.0%"></span></span><span class=val>24 of 24</span></div></div><div class=group><div class=glabel>Mixed or unclear</div><div class=row title="Mixed or unclear, with the rule: 15 of 18"><span class=name>With</span><span class=track><span class="fill s1" style="width:83.3%"></span></span><span class=val>15 of 18</span></div><div class=row title="Mixed or unclear, without: 14 of 18"><span class=name>Without</span><span class=track><span class="fill s2" style="width:77.8%"></span></span><span class=val>14 of 18</span></div></div><div class=group><div class=glabel>Field model is wrong</div><div class=row title="Field model is wrong, with the rule: 6 of 12"><span class=name>With</span><span class=track><span class="fill s1" style="width:50.0%"></span></span><span class=val>6 of 12</span></div><div class=row title="Field model is wrong, without: 6 of 12"><span class=name>Without</span><span class=track><span class="fill s2" style="width:50.0%"></span></span><span class=val>6 of 12</span></div></div></div>
 </section>
 
 <section>
-<div class="ex "><h3>Shoe insole</h3><div class=pair><figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/insole-guided.jpg"><figcaption><b class=w>With the rule</b> Lattice pads under heel and forefoot.</figcaption></figure><figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/insole-baseline.jpg"><figcaption><b class=wo>Without</b> Honeycomb cut into a solid, 7 min.</figcaption></figure></div></div>
-<div class=ex><h3>One enclosure, both kinds</h3><div class=pair>
-<figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/housing-base.jpg"><figcaption><b>Exact CAD base</b> Fits the board, exports to STEP.</figcaption></figure>
-<figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/housing-lid.jpg"><figcaption><b>Field-model lid</b> A gyroid vent.</figcaption></figure>
-</div></div>
-</section>
-
-<section>
-<h2>More parts, with the rule</h2>
+<h2>Both kinds, used right</h2>
 <div class=grid>
-<figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/plate.jpg"><figcaption><b>Laser-cut plate</b> Stays exact CAD, as it should.</figcaption></figure>
+<figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/housing-base.jpg"><figcaption><b>Enclosure base</b> Exact CAD, exports to STEP.</figcaption></figure>
+<figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/housing-lid.jpg"><figcaption><b>Its lid</b> Field model: a gyroid vent.</figcaption></figure>
+<figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/plate.jpg"><figcaption><b>Laser-cut plate</b> Stays exact CAD.</figcaption></figure>
 <figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/bcc.jpg"><figcaption><b>Strut lattice</b> 0.9 MB (exact CAD: 21 MB).</figcaption></figure>
-<figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/vase.jpg"><figcaption><b>Twisted vase</b> 2 min.</figcaption></figure>
-<figure class=""><img src="https://raw.githubusercontent.com/amywork777/text-to-cad-upstream/pr-assets/implicits-eval/img/pendant.jpg"><figcaption><b>Knot pendant</b> Under 2 min.</figcaption></figure>
 </div>
-<div class=defs style="margin-top:12px">
-<div class=box><b>Exact CAD</b>Precise faces and holes, as in SolidWorks. For mating parts, drawings, STEP.</div>
-<div class=box><b>Field model</b>A shape as a formula (“implicit”). For lattices, infill, organic blends.</div>
-</div>
-</section>
-
-<section>
-<h2>How we tested</h2>
-<p>25 prompts × 3 runs, with and without the rule, on two AIs (Sonnet 5.5, Haiku 5.5). “Worked” = rebuilds from its file in 15 min, as exact CAD where needed.</p>
-<h2>Weak spots</h2>
+<h2 style="margin-top:12px">Weak spots</h2>
 <ul>
 <li><b>Thin lattices</b> hit a meshing bug in our tools. Fixed: Sonnet’s insoles now pass 3 of 3.</li>
 <li><b>Haiku</b> sometimes ignored the rule. Clearer wording: grips and vases now 6 of 6.</li>
 <li><b>Windows</b> can’t run field models yet. Still open: 1 of 6.</li>
-<li><b>STEP requests:</b> in the first round, 2 of 3 lids asked for as one STEP got mesh vents.</li>
 </ul>
-<p class=small>After the fixes, other prompts: 41 of 42 right. Cost $59 + $17 rerun. Tools: text-to-cad, build123d, omega’s gsl. Lattice volumes are estimates (±30%).</p>
+<p class=small>300 runs on Sonnet 5.5 and Haiku 5.5, $59. After the fixes, other requests: 41 of 42 right. Lattice volumes are estimates (±30%).</p>
 </section>
 </body></html>
