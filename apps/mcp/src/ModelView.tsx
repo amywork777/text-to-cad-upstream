@@ -15,6 +15,7 @@ import type { Launch } from './host/server';
 import type { ViewSync } from './host/sync';
 import { TUNNEL_ORIGIN } from './host/tunnel';
 import { useStudioFiles } from './host/studioHost';
+import { studioIssueUrl } from './host/studioIssue';
 
 // The most steps a view's history keeps: the oldest go first.
 const HISTORY_LIMIT = 100;
@@ -161,9 +162,15 @@ export default function ModelView({ launch, sequence, alone = false, bridge, cli
     environment: { colorScheme, locale, platform },
     // Send feedback and Report bug: the report goes to the CAD app's server the way every request does (the frame
     // reaches nothing else), and the server sends it on to text-to-cad's API.
-    // Studio (studio-base): not in Studio, which sends only anonymous counts (its law 9), so neither is offered there.
-    ...(ownNavigation ? {} : { feedback: { send: report => client.feedback(report), context: () => client.feedbackContext() } }),
-  }), [client, source, fileActions, promptContext, promptFiles, links, colorScheme, locale, platform, ownNavigation]);
+    // Studio (studio-base): not in Studio, which sends only anonymous counts (its law 9); there an alert's Report Issue
+    // opens a new issue on Studio's tracker for the person to send (`studioIssue.ts`).
+    ...(ownNavigation
+      ? { reportIssue: alert => {
+        const url = studioIssueUrl(alert, { studioVersion: bridge.hostInfo.version, textToCadVersion: links.version, platform });
+        if (links.open) void links.open(url); else window.open(url, '_blank', 'noopener,noreferrer');
+      } }
+      : { feedback: { send: report => client.feedback(report), context: () => client.feedbackContext() } }),
+  }), [client, source, fileActions, promptContext, promptFiles, links, colorScheme, locale, platform, ownNavigation, bridge]);
 
   // Every view is under the navbar, the file handler's too: it carries the host's controls and the panels' toggles.
   // Studio (studio-base) names the file in its own tab and keeps its menu there, so its views have no navbar: the view

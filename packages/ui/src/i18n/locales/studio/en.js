@@ -84,4 +84,6 @@ export default {
   // Studio's Display card (`kit/shell/DisplaySettings.jsx`): its button's name and its close button.
   "display.label": "Display",
   "display.close": "Close display settings",
+  // An alert card's Report Issue, where Studio opens a new issue in place of Jake's feedback dialog.
+  "alert.reportIssue": "Report Issue",
 };

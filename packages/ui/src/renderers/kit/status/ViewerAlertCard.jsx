@@ -225,6 +225,8 @@ export default function ViewerAlertCard({ alert: shown, hasContent, onReload, fi
   // The report is the project's, in English where the alert names no title: the alert's own or English's. An error that
   // is the model's to correct (`reportable: false`, `buildFailedAlert`) is no bug of the project's.
   const report = shown.reportable !== false && host?.feedback ? alertReport({ ...shown, title: alertTitle(shown) }, { file }) : null;
+  // Studio (studio-base): a host with no feedback of its own opens an issue in its own tracker (`ViewerHost.reportIssue`).
+  const issue = shown.reportable !== false && !report && host?.reportIssue ? () => host.reportIssue(alertReport({ ...shown, title: alertTitle(shown) }, { file })) : null;
   return (
     <div className={cn("pointer-events-none absolute inset-0 z-30 flex min-w-0 items-center justify-center py-3", mobile ? "px-3" : "px-4")}>
       <div
@@ -253,7 +255,7 @@ export default function ViewerAlertCard({ alert: shown, hasContent, onReload, fi
             {shown.recovery ? <p className="break-words">{shown.recovery}</p> : null}
             {body}
             {shown.details ? <AlertDisclosure details={shown.details} /> : null}
-            {shown.reload || report || shown.link || (dismissible && shown.dismissLabel) ? (
+            {shown.reload || report || issue || shown.link || (dismissible && shown.dismissLabel) ? (
               <div className="flex flex-wrap gap-2 pt-0.5">
                 {shown.reload ? (
                   <Button type="button" variant="outline" size="xs" onClick={onReload} disabled={!onReload}>
@@ -263,6 +265,9 @@ export default function ViewerAlertCard({ alert: shown, hasContent, onReload, fi
                 {report ? (
                   <Button type="button" variant="outline" size="xs" aria-haspopup="dialog" aria-expanded={reporting}
                     onClick={() => setReporting(true)} data-report-bug="">{t("alert.reportBug")}</Button>
+                ) : null}
+                {issue ? (
+                  <Button type="button" variant="outline" size="xs" onClick={issue} data-report-issue="">{t("alert.reportIssue")}</Button>
                 ) : null}
                 {shown.link ? (
                   <Button asChild variant="outline" size="xs">

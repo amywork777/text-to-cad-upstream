@@ -133,6 +133,12 @@ export interface ViewerHost {
   /** Where a report goes: Settings' About's Send feedback and an alert card's Report bug. Absent: neither is offered. */
   feedback?: FeedbackPort;
   /**
+   * Studio (studio-base): where a host with no `feedback` sends an alert card's Report Issue — the card's words
+   * (`alertReport`: no path of this machine, no picture), for the host to open a new issue in its own tracker. Absent:
+   * not offered.
+   */
+  reportIssue?(alert: { title: string; message?: string; reason?: string; details?: string; file?: string }): void;
+  /**
    * What the person used, for the host to count: its telemetry, never what they made. Absent, nothing is
    * counted. `quickEdit`: a Quick Edit reached its destination -- copied, queued or sent. `controls`: which of
    * the view's controls a person used since the last report, and how long a tool that stays on was on

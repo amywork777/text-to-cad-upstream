@@ -78,6 +78,7 @@ export default {
   "studio.quickEditDescribe": "Bu sohbete gönderilecek değişikliği açıklayın…",
   "display.label": "Görünüm",
   "display.close": "Görünüm ayarlarını kapat",
+  "alert.reportIssue": "Sorun bildir",
   "export.pmiIncluded": "STEP, dışa aktarılan dosyada doğrulanan model PMI bilgisini içerir. Bekleyen Hızlı Düzenleme istekleri dahil değildir.",
   "export.pmiKeptNotesViews": "Notlar ve adlandırılmış görünümler XBF içinde kalır; STEP, GD&T bilgisini taşır.",
   "export.pmiKeptNotes": "Notlar XBF içinde kalır; STEP, GD&T bilgisini taşır.",

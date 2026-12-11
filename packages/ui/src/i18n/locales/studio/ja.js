@@ -77,4 +77,5 @@ export default {
   // Studio's Display card (`kit/shell/DisplaySettings.jsx`): its button's name and its close button.
   "display.label": "表示",
   "display.close": "表示の設定を閉じる",
+  "alert.reportIssue": "問題を報告",
 };
