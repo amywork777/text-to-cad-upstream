@@ -104,6 +104,33 @@ class Reading(unittest.TestCase):
         self.assertAlmostEqual(2 / 6, measured["volume_mm3"])
         self.assertEqual([6.0, 6.0, 6.0], measured["bbox_max"])
 
+    def test_two_bodies_meeting_along_an_edge_are_split_into_one_sound_mesh(self) -> None:
+        from cad.omega._check import measure
+        from cad.omega._mesh import _split_pinches, read_glb
+
+        # The second tetrahedron, turned half a turn about z, meets the first only along their edge on z.
+        turned = TETRA_POINTS * [-1, -1, 1]
+        with tempfile.TemporaryDirectory() as folder:
+            path = write_glb(Path(folder) / "pinch.glb", [(np.concatenate([TETRA_POINTS, turned]),
+                                                           np.concatenate([TETRA_FACES, TETRA_FACES + 4]))])
+            self.assertEqual(1, measure(read_glb(path))["non_manifold_edges"])
+            self.assertEqual(1, _split_pinches(path))
+            measured = measure(read_glb(path))
+        self.assertEqual((0, 0), (measured["open_edges"], measured["non_manifold_edges"]))
+        self.assertAlmostEqual(2 / 6, measured["volume_mm3"], places=3)
+
+    def test_a_sheet_of_no_thickness_on_a_body_is_dropped(self) -> None:
+        from cad.omega._check import measure
+        from cad.omega._mesh import _split_pinches, read_glb
+
+        # One triangle facing both ways, hung on the tetrahedron's edge from 0 to 1.
+        points = np.concatenate([TETRA_POINTS, [[0.5, -1.0, -1.0]]])
+        with tempfile.TemporaryDirectory() as folder:
+            path = write_glb(Path(folder) / "fin.glb", [(points, np.concatenate([TETRA_FACES, [[0, 1, 4], [1, 0, 4]]]))])
+            self.assertEqual(1, _split_pinches(path))
+            measured = measure(read_glb(path))
+        self.assertEqual((4, 0, 0), (measured["triangles"], measured["open_edges"], measured["non_manifold_edges"]))
+
     def test_a_file_that_is_no_glb_is_refused(self) -> None:
         from cad.omega._mesh import read_glb
 

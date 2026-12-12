@@ -244,6 +244,10 @@ def _judge(findings, measured: dict, half: float, where: str) -> None:
         findings.add("error", "cut_off", f"the mesh reaches the @scene box at {', '.join(sides)} ({half:g} mm from "
                      "the origin): the part goes on past it, or the field never ends there", path=where,
                      hint="make @scene's size larger than the part, centred on the origin, or bound the field")
+    if measured.get("pinches_split"):
+        findings.add("warning", "pinches_split", f"{measured['pinches_split']} edges where the surface met itself "
+                     "within a mesh cell were mended, a sheet of no thickness dropped and a pinch split 0.001 mm "
+                     "apart, so the mesh is one solid: the part is pinched to nothing there", path=where, hint=SEAMS)
     if measured["degenerate_triangles"]:
         findings.add("warning", "degenerate_triangles", f"{measured['degenerate_triangles']} triangles have no "
                      "area", path=where)
