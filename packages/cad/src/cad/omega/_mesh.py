@@ -256,6 +256,141 @@ def _renamed(glb: Path, names: dict[str, str]) -> None:
                     + b"JSON" + text + rest)
 
 
+#: The most edges three or more triangles share that a mesh sized to its part has split (``_split_pinches``).
+_MAX_PINCHES = 64
+#: How far apart a pinch's two copies of a vertex are moved, mm: far below any print or mesh resolution.
+_PINCH_GAP = 1e-3
+
+
+def _split_pinches(glb: Path) -> int:
+    """Mend the edges three or more triangles share in the binary glTF at ``glb``, in place, where marching cells
+    meet a field that touches itself within a cell: a sheet of no thickness (each triangle twice, facing both
+    ways) is dropped, and where two sheets meet along one edge (a pinch), each gets its own copies of the edge's
+    vertices, moved ``_PINCH_GAP`` into it. The edges mended; 0 where there are none or more than
+    ``_MAX_PINCHES``, the file is not one this can rewrite (an accessor no triangle reads), or a pinch spans two
+    bodies. The caller measures the mesh again: a pinch this cannot part leaves it unsound."""
+    import struct
+
+    import numpy as np
+
+    data = glb.read_bytes()
+    (length,) = struct.unpack_from("<I", data, 12)
+    document = json.loads(data[20:20 + length])
+    binary = data[20 + length + 8:]
+    kinds = {5126: "<f4", 5125: "<u4", 5123: "<u2", 5121: "u1"}
+    primitives = [primitive for body in document.get("meshes", ()) for primitive in body["primitives"]]
+    used = {index for primitive in primitives for index in (primitive["indices"], *primitive["attributes"].values())}
+    if used != set(range(len(document.get("accessors", ())))):
+        return 0
+
+    def values(index: int, width: int):
+        accessor = document["accessors"][index]
+        view = document["bufferViews"][accessor["bufferView"]]
+        start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+        return np.frombuffer(binary, kinds[accessor["componentType"]], accessor["count"] * width,
+                             start).reshape(-1, width).copy()
+
+    widths = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
+    attributes = [{name: values(index, widths[document["accessors"][index]["type"]])
+                   for name, index in primitive["attributes"].items()} for primitive in primitives]
+    faces = [values(primitive["indices"], 1).reshape(-1, 3).astype(np.int64) for primitive in primitives]
+    starts = np.cumsum([0] + [len(found["POSITION"]) for found in attributes])
+    _places, welded = np.unique(np.concatenate([found["POSITION"] for found in attributes]), axis=0,
+                                return_inverse=True)
+    welded = welded.reshape(-1)
+
+    def pinches():
+        corners = welded[np.concatenate([found + start for found, start in zip(faces, starts)])]
+        edges = np.sort(np.concatenate([corners[:, [0, 1]], corners[:, [1, 2]], corners[:, [2, 0]]]), axis=1)
+        shared, uses = np.unique(edges, axis=0, return_counts=True)
+        return corners, shared[uses > 2]
+
+    corners, pinched = pinches()
+    mended = len(pinched)
+    if mended == 0 or mended > _MAX_PINCHES:
+        return 0
+    # A sheet of no thickness is pairs of the same triangle facing both ways: it encloses nothing, so it goes.
+    ordered = np.sort(corners, axis=1)
+    turn = ((corners[:, 0] < corners[:, 1]).astype(int) + (corners[:, 1] < corners[:, 2]) + (corners[:, 2] < corners[:, 0])) == 2
+    _keys, same, counts = np.unique(ordered, axis=0, return_inverse=True, return_counts=True)
+    same = same.reshape(-1)
+    paired = counts[same] == 2
+    sides = np.zeros(len(counts), int)
+    np.add.at(sides, same[paired], np.where(turn[paired], 1, -1))
+    fin = paired & (sides[same] == 0)
+    if fin.any():
+        number = 0
+        for index, found in enumerate(faces):
+            faces[index] = found[~fin[number:number + len(found)]]
+            number += len(found)
+        corners, pinched = pinches()
+        if len(pinched) > _MAX_PINCHES:
+            return 0
+    owner = np.concatenate([np.full(len(found), number) for number, found in enumerate(faces)])
+    local = np.concatenate([np.arange(len(found)) for found in faces])
+    for vertex in np.unique(pinched):
+        around = np.nonzero((corners == vertex).any(axis=1))[0]
+        if len(set(owner[around])) > 1:
+            return 0
+        # The triangles about the vertex joined across edges two of them share: one fan for each sheet.
+        group = list(range(len(around)))
+
+        def root(i: int) -> int:
+            while group[i] != i:
+                group[i] = group[group[i]]
+                i = group[i]
+            return i
+
+        meets: dict[int, list[int]] = {}
+        for i, triangle in enumerate(around):
+            for other in corners[triangle]:
+                if other != vertex:
+                    meets.setdefault(int(other), []).append(i)
+        for sharing in meets.values():
+            if len(sharing) == 2:
+                group[root(sharing[0])] = root(sharing[1])
+        fans: dict[int, list[int]] = {}
+        for i in range(len(around)):
+            fans.setdefault(root(i), []).append(int(around[i]))
+        number = int(owner[around[0]])
+        found = attributes[number]
+        for fan in list(fans.values())[1:]:
+            rows = local[fan]
+            slots = corners[fan] == vertex
+            old = int(faces[number][rows][slots][0])
+            point = found["POSITION"][old].astype(np.float64)
+            toward = found["POSITION"][faces[number][rows].reshape(-1)].astype(np.float64).mean(axis=0) - point
+            size = float(np.linalg.norm(toward))
+            for name in found:
+                found[name] = np.concatenate([found[name], found[name][old:old + 1]])
+            if size > 0:
+                found["POSITION"][-1] = point + _PINCH_GAP * toward / size
+            block = faces[number][rows]
+            block[slots] = len(found["POSITION"]) - 1
+            faces[number][rows] = block
+    blob, views = b"", []
+    for primitive, found, triangles in zip(primitives, attributes, faces):
+        for name, array, kind in [*((name, array, None) for name, array in found.items()),
+                                  ("indices", triangles.reshape(-1).astype("<u4"), "SCALAR")]:
+            index = primitive["indices"] if name == "indices" else primitive["attributes"][name]
+            accessor = document["accessors"][index]
+            array = np.ascontiguousarray(array, dtype=kinds[accessor["componentType"]] if name != "indices" else "<u4")
+            views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": array.nbytes})
+            accessor.update(bufferView=len(views) - 1, byteOffset=0, count=int(len(array)))
+            if name == "indices":
+                accessor["componentType"] = 5125
+            if name == "POSITION":
+                accessor.update(min=[float(v) for v in array.min(axis=0)], max=[float(v) for v in array.max(axis=0)])
+            blob += array.tobytes()
+            blob += b"\0" * (-len(blob) % 4)
+    document["bufferViews"], document["buffers"] = views, [{"byteLength": len(blob)}]
+    text = json.dumps(document, separators=(",", ":")).encode("utf-8")
+    text += b" " * (-len(text) % 4)
+    glb.write_bytes(struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(blob)) + struct.pack("<I4s", len(text), b"JSON")
+                    + text + struct.pack("<I4s", len(blob), b"BIN\0") + blob)
+    return int(mended)
+
+
 #: What gsl reads as an axis's box when it cannot bound the field along it (its ``nothing``) is at least this, mm.
 _UNBOUNDED = 1.0e5
 
@@ -388,8 +523,8 @@ def _meshed(gsl: Path, target: Path, defs: str, depth: int | None, half: float,
     and its node in the GLB named short (``body_names``). Raises ``omega_core.EvalError`` in gsl's words.
 
     With no ``depth`` the cells are cubes sized to the part's thinnest wall (``thinnest_wall``), in a cube about its
-    box; a mesh with a stray seam or hole is made again with finer cells, one past ``TRIANGLE_CAP`` with coarser
-    ones, and the box-at-depth-9 mesh is the last resort. A named ``depth`` meshes the part's own box at it."""
+    box; a few pinches in one are split (``_split_pinches``), a mesh with a stray seam or hole is made again with
+    finer cells, one past ``TRIANGLE_CAP`` with coarser ones, and the box-at-depth-9 mesh is the last resort. A named ``depth`` meshes the part's own box at it."""
     import omega_core
 
     from cad.omega._check import measure
@@ -432,7 +567,14 @@ def _meshed(gsl: Path, target: Path, defs: str, depth: int | None, half: float,
         for where, subdivision, cell in plans:
             answer, triangles, measured = made(where, subdivision, out)
             answer["cell_mm"] = cell
+            if not sound(measured) and cell and not measured["open_edges"]:
+                split = _split_pinches(out)
+                if split:
+                    triangles = read_glb(out)
+                    measured = measure(triangles)
+                    answer["pinches_split"] = split
             if not sound(measured):
+                answer.pop("pinches_split", None)
                 continue
             if cell and wall and measured["triangles"] > TRIANGLE_CAP and cell < wall / 2:
                 coarser = min(wall / 2, cell * math.sqrt(measured["triangles"] / TRIANGLE_CAP))
@@ -584,7 +726,7 @@ def _mesh(path: Path, out: Path | None, *, define: tuple[str, ...], depth: int |
             measurements = measure(triangles)
             measurements.update(scene_half_mm=half, depth=answer.get("subdivision"), defs=defs,
                                 region=answer.get("region"), cell_mm=answer.get("cell_mm"),
-                                thinnest_wall_mm=answer.get("wall_mm"),
+                                thinnest_wall_mm=answer.get("wall_mm"), pinches_split=answer.get("pinches_split"),
                                 bodies=[{"name": body.get("name"), "triangles": body.get("triangles"),
                                          "volume_mm3": body.get("volumeMm3")} for body in answer.get("bodies") or ()])
             _judge(findings, measurements, half, where)
