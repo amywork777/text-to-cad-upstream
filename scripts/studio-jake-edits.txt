@@ -70,6 +70,7 @@ packages/cad/src/cad/engine/serve.py
 packages/cad/src/cad/engine/snapshot.py
 packages/cad/src/cad/engine/worker.py
 packages/cad/src/cad/model/__init__.py
+packages/cad/src/cad/omega/_mesh.py
 packages/cad/src/cad/registry.py
 packages/cad/src/cad/results.py
 packages/cad/src/cad/step/__init__.py
@@ -321,6 +322,7 @@ tests/python/packages/cad/engine/test_serve.py
 tests/python/packages/cad/engine/test_viewer_exports.py
 tests/python/packages/cad/test_eng_drawing.py
 tests/python/packages/cad/test_lazy_kernel.py
+tests/python/packages/cad/test_omega_mesh.py
 tests/python/packages/cad/test_registry.py
 tests/python/packages/cad/test_root_exports.py
 tests/python/packages/cad_server/engine/test_daemon_server.py
