@@ -209,6 +209,18 @@ class PartTests(_Assembly):
         with self.assertRaisesRegex(ValueError, "is not one face of assembly"):
             step.bond(None, surfaces=["bolt/face 1"])
 
+    def test_each_part_is_placed_where_its_assembly_puts_it_without_copying_the_assembly(self) -> None:
+        """A copy of the whole assembly for each part took a 177-part machine's guide to 8 GB."""
+        from unittest import mock
+
+        from build123d import Shape
+
+        with mock.patch.object(Shape, "__deepcopy__", side_effect=AssertionError("a part was deep-copied")):
+            wi = self.instruction()
+        centres = {leaf.ref: tuple(round(v, 6) for v in leaf.shape().bounding_box().center()) for leaf in wi.leaves()}
+        self.assertEqual(centres["assembly/pin.2"], (10.0, 0.0, 50.0))
+        self.assertEqual(centres["bracket"], (0.0, 0.0, 25.0))
+
     def test_an_unknown_part_is_refused_with_the_parts_there_are(self) -> None:
         with self.assertRaisesRegex(KeyError, r"its parts are: base_plate, bracket"):
             self.instruction().step("Load", install=["brackett"])
