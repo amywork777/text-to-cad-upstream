@@ -757,7 +757,7 @@ class _Scene:
     viewer and a snapshot's ``hidden`` read the same way."""
 
     def __init__(self, shape: Any, source: str) -> None:
-        from build123d import Location
+        from build123d import Location, Shape
 
         from cad.engine import refs
 
@@ -767,7 +767,9 @@ class _Scene:
         def entry(node: Any, at: Any) -> dict[str, Any]:
             children = list(getattr(node, "children", ()) or ())
             index = len(shapes)
-            shapes.append(None if children else node.moved(at))  # a part, placed where its parents put it
+            # A part, placed where its parents put it: its geometry only, shared. ``moved`` deep-copies
+            # the node first, and with it the parent it points at: the whole assembly, once a part.
+            shapes.append(None if children else Shape.cast(node.wrapped.Moved(at.wrapped)))
             found: dict[str, Any] = {"name": node.label or "", "index": index}
             if children:
                 placed = at * node.location
