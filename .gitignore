@@ -109,6 +109,6 @@ design/
 # restores pose/mates by running the script once.
 *.source.json
 
-# fabmcp: the demo writes its example parts here, and exploration notes stay local.
-/packages/fabmcp/examples/out/
-/packages/fabmcp/scratch/
+# fab: the demo writes its example parts here, and exploration notes stay local.
+/packages/fab/examples/out/
+/packages/fab/scratch/

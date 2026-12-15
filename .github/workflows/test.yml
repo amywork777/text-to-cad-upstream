@@ -89,7 +89,7 @@ jobs:
       routing: ${{ steps.select.outputs.routing }}
       installer: ${{ steps.select.outputs.installer }}
       api: ${{ steps.select.outputs.api }}
-      fabmcp: ${{ steps.select.outputs.fabmcp }}
+      fab: ${{ steps.select.outputs.fab }}
       packages: ${{ steps.select.outputs.packages }}
       packages_tests: ${{ steps.select.outputs.packages_tests }}
       linux_shards: ${{ steps.select.outputs.linux_shards }}
@@ -876,12 +876,12 @@ jobs:
       - name: Run the API Worker's tests
         run: scripts/test/test-api-worker.sh
 
-  # fabmcp (packages/fabmcp), the optional MCP server for manufacturing vendors: recorded responses
+  # fab (packages/fab), the optional command line for manufacturing vendors: recorded responses
   # and saved pages, no vendor reached. The runner's own Chrome runs the browser runtime's tests.
-  fabmcp:
-    name: fabmcp
+  fab:
+    name: fab
     needs: changes
-    if: needs.changes.outputs.fabmcp == 'true'
+    if: needs.changes.outputs.fab == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -897,10 +897,10 @@ jobs:
         with:
           python: "false"
           playwright: "false"
-          npm: packages/fabmcp
+          npm: packages/fab
 
-      - name: Run fabmcp's type check, build and tests
-        run: scripts/test/test-fabmcp.sh
+      - name: Run fab's type check, build and tests
+        run: scripts/test/test-fab.sh
 
   # ---- integration: what ships, and the viewer it serves -----------------------------------------
 
@@ -1026,7 +1026,7 @@ jobs:
       - js-mcp
       - docs
       - api
-      - fabmcp
+      - fab
       - packaging
       - viewer-e2e
     if: always()

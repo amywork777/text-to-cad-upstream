@@ -2,7 +2,7 @@
 
 One Python distribution, `cad`, with three empty aliases released beside it at the same version,
 two shared JavaScript packages that support the applications in `apps/docs`, `apps/web` and `apps/mcp`,
-and fabmcp, which stands alone:
+and fab, which stands alone:
 
 | Directory | Identity | Responsibility |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ and fabmcp, which stands alone:
 | `aliases/` | Python distributions `cad-server`, `cad-mcp` and `cadgen` | Empty aliases, still published at every release so older installs keep working: each installs `cad` at the same release, nothing of its own but the commands it shipped (`cad-server` keeps `cad`, so a uv tool installed by that name keeps its command; `cad-mcp` keeps `cad-mcp`; `cadgen` is the library's deprecated name) |
 | [core](core/README.md) | `@cad/core` | Framework-independent JS/TS geometry, rendering and explicit CAD service client |
 | [ui](ui/README.md) | `@cad/ui` | Complete shared FileViewer, injectable renderers, navigation, controls and styles |
-| [fabmcp](fabmcp/README.md) | `fabmcp` | An optional MCP server of its own that asks manufacturing vendors for capabilities, quotes and catalog parts. It imports nothing here and nothing here imports it; the plugin does not start it |
+| [fab](fab/README.md) | `fab` | An optional command line of its own that asks manufacturing vendors for capabilities, quotes and catalog parts. It imports nothing here and nothing here imports it; the plugin does not install it |
 
 The web app and the CAD app (`apps/mcp`) both consume the same FileViewer; their
 adapters own browser and host services and application state. Docs consumes core for
