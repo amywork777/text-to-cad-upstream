@@ -157,13 +157,23 @@ variables it would need.
 ## Demo
 
 ```sh
-npm run demo                        # an example plate, written to examples/
+npm run demo                        # an example plate, written to examples/out/
 npm run demo -- path/to/part.step   # your own part
 ```
 
 The demo starts the server, connects as an MCP client and prints what each
 tool returned. With no credentials you see handoff links and `not-configured`
 results, and no prices.
+
+## Examples
+
+[examples/](examples/README.md) has four runs from start to finish, each with
+its exact command and the output it gave: an agent that models a part and
+quotes it, a sheet-metal plate at SendCutSend and OSH Cut, a printed bracket at
+four vendors, and a BOM search. Three short videos show them:
+[an agent quoting a part it just made](https://github.com/amywork777/text-to-cad-upstream/releases/download/fabmcp-demo-videos/fabmcp-agent-fab-quote.mp4),
+[a live browser quote at SendCutSend](https://github.com/amywork777/text-to-cad-upstream/releases/download/fabmcp-demo-videos/fabmcp-sendcutsend-live-quote.mp4)
+and [the demo script](https://github.com/amywork777/text-to-cad-upstream/releases/download/fabmcp-demo-videos/fabmcp-demo.mp4).
 
 ## Ordering
 

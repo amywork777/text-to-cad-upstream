@@ -110,5 +110,5 @@ design/
 *.source.json
 
 # fabmcp: the demo writes its example parts here, and exploration notes stay local.
-/packages/fabmcp/examples/
+/packages/fabmcp/examples/out/
 /packages/fabmcp/scratch/

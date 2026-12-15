@@ -16,6 +16,14 @@ A price in the report is always one a vendor gave, and its `source` says how fab
 
 Where a vendor has neither, the row is a link to its own quote page and no price. Nothing is estimated.
 
+## See it
+
+- [An agent quotes a part it just made](https://github.com/amywork777/text-to-cad-upstream/releases/download/fabmcp-demo-videos/fabmcp-agent-fab-quote.mp4) (39 s): Claude Code models a plate with `cad`, then compares four vendors.
+- [A live browser quote at SendCutSend](https://github.com/amywork777/text-to-cad-upstream/releases/download/fabmcp-demo-videos/fabmcp-sendcutsend-live-quote.mp4) (32 s): fabmcp drives SendCutSend's quote page and stops at the price.
+- [The demo script](https://github.com/amywork777/text-to-cad-upstream/releases/download/fabmcp-demo-videos/fabmcp-demo.mp4) (28 s): what fabmcp answers with nothing configured.
+
+The [examples](repo:packages/fabmcp/examples/README.md) give the command and the real output of each run.
+
 ## Add fabmcp
 
 fabmcp is at [`packages/fabmcp`](repo:packages/fabmcp/README.md). From a checkout of the repository:

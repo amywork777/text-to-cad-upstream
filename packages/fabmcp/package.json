@@ -33,7 +33,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "start": "node dist/bin.js",
-    "demo": "npm run build --silent && node scripts/make-examples.mjs && node scripts/demo.mjs"
+    "demo": "npm run build --silent && node scripts/demo.mjs"
   },
   "keywords": [
     "mcp",
