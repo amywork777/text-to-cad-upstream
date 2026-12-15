@@ -37,6 +37,11 @@ export const acme: BrowserAdapter = {
 export function readQuote(html: string, quantity: number): Quote { /* node-html-parser */ }
 ```
 
+To watch a run afterwards, `FABMCP_BROWSER_RECORD_VIDEO=<folder>` records the
+browser as a `.webm` there, and `scripts/live.ts --video <folder>` sets it for
+one run. The recording shows whatever the page showed, so do not use it signed
+in to an account you would not show.
+
 Where the vendor's terms prohibit or restrict automated use of its website,
 set `termsRestricted: true`. fabmcp then leaves the adapter out unless the
 person starts it with `FABMCP_ENABLE_RESTRICTED_BROWSER=1`.

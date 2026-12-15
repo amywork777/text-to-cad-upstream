@@ -6,7 +6,8 @@
 //   npx tsx scripts/live.ts <vendor> quote <file> [--material M] [--qty N] [--process P]
 //   npx tsx scripts/live.ts <vendor> search <query> [--limit N]
 //
-// Add --save to write the page HTML it read to test/fixtures/browser/.
+// Add --save to write the page HTML it read to test/fixtures/browser/, and
+// --video <dir> to record the browser as a .webm there.
 // FABMCP_BROWSER_HEADLESS=1 hides the window. A vendor whose terms restrict
 // automation is offered only with FABMCP_ENABLE_RESTRICTED_BROWSER=1.
 import { parseArgs } from "node:util";
@@ -26,6 +27,7 @@ const { positionals, values } = parseArgs({
     process: { type: "string" },
     limit: { type: "string", default: "5" },
     save: { type: "boolean", default: false },
+    video: { type: "string" },
   },
 });
 const browserAdapters = enabledBrowserAdapters(everyBrowserAdapter, process.env);
@@ -40,6 +42,7 @@ const env = {
   ...process.env,
   [adapter.consentEnv]: "1",
   ...(values.save && { FABMCP_BROWSER_SAVE_HTML: new URL("../test/fixtures/browser", import.meta.url).pathname }),
+  ...(values.video && { FABMCP_BROWSER_RECORD_VIDEO: values.video }),
 };
 const noCache: Cache = { get: async () => undefined, set: async () => undefined };
 const fab = createFab({ vendors: withBrowser(vendors, browserAdapters, createBrowserRuntime(env), noCache), env });

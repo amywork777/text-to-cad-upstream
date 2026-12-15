@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { chooseMaterial, daysUntil, readMaterials, readQuote, sendcutsend } from "../../../src/browser/vendors/sendcutsend.js";
+import { chooseMaterial, daysUntil, dxfUnits, readMaterials, readQuote, sendcutsend } from "../../../src/browser/vendors/sendcutsend.js";
 import type { Site } from "../../../src/browser/runtime.js";
 import type { QuoteRequest } from "../../../src/vendor.js";
 
@@ -82,4 +82,12 @@ test("asks for a material, DXF and no finish before opening any page", async () 
   await expect(quote({ file, quantity: 1 })).rejects.toMatchObject({ code: "rejected", message: expect.stringContaining("no default material") });
   await expect(quote({ file: { ...file, name: "a.step", format: "step" }, quantity: 1, material: "5052 .125" })).rejects.toMatchObject({ code: "unsupported" });
   await expect(quote({ file, quantity: 1, material: "5052 .125", finish: "anodize" })).rejects.toMatchObject({ code: "unsupported" });
+});
+
+test("the drawing's own units are read from its header, and only inches or millimetres", () => {
+  const header = (code: number) => `0\nSECTION\n  2\nHEADER\n  9\n$INSUNITS\n 70\n${code}\n0\nENDSEC\n`;
+  expect(dxfUnits(header(4))).toBe("mm");
+  expect(dxfUnits(header(1))).toBe("in");
+  expect(dxfUnits(header(0))).toBeUndefined();
+  expect(dxfUnits("0\nSECTION\n2\nENTITIES\n0\nENDSEC\n")).toBeUndefined();
 });

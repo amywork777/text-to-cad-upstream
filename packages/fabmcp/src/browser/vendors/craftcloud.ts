@@ -218,7 +218,8 @@ export function readOffers(html: string): Offer[] {
       const productionLine = /(\S+)\s*-\s*(Production(?:\s*\([^)]*\))?)/.exec(lines);
       const shippingLine = /(\S+)\s*-\s*Shipping(?:\s*\(([^)]*)\))?/.exec(lines);
       const production = parseMoney(productionLine?.[1] ?? "");
-      const shipping = parseMoney(shippingLine?.[1] ?? "");
+      // An offer with shipping included words it "Free shipping" and shows no shipping amount.
+      const shipping = production && /\bfree shipping\b/i.test(lines) ? { amount: 0, currency: production.currency } : parseMoney(shippingLine?.[1] ?? "");
       if (!delivered || !production || !shipping) throw siteChanged(VENDOR, "the production and shipping price of an offer");
       if (delivered.currency !== production.currency || Math.abs(production.amount + shipping.amount - delivered.amount) > 0.011) {
         throw siteChanged(VENDOR, "an offer whose production and shipping add up to its total");

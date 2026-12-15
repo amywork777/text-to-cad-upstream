@@ -79,6 +79,7 @@ const clickTargetSchema = z.object({ label: z.string(), href: z.string() });
 const RUN_TIMEOUT_MS = 150_000;
 const STEP_TIMEOUT_MS = 30_000;
 const DEFAULT_GAP_MS = 5_000;
+const VIEWPORT = { width: 1360, height: 900 };
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -94,11 +95,14 @@ export function createBrowserRuntime(env: Env): BrowserRuntime {
     const dir = profileDir(vendorId);
     await mkdir(dir, { recursive: true });
     const executablePath = env["FABMCP_BROWSER_EXECUTABLE"];
+    const videoDir = env["FABMCP_BROWSER_RECORD_VIDEO"];
     try {
       const { chromium } = await import("playwright-core");
       return await chromium.launchPersistentContext(dir, {
         headless,
-        viewport: { width: 1360, height: 900 },
+        viewport: VIEWPORT,
+        // A recording of the run, for a bug report or a demonstration. Playwright writes it when the browser closes.
+        ...(videoDir && { recordVideo: { dir: videoDir, size: VIEWPORT } }),
         ...(executablePath ? { executablePath } : { channel: env["FABMCP_BROWSER_CHANNEL"] ?? "chrome" }),
       });
     } catch (cause) {

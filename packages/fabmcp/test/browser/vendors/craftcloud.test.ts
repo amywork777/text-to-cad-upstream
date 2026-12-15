@@ -108,3 +108,9 @@ test("refuses to read offers that are still loading, or a page that is not the o
   expect(() => readQuote(fixture("color"), asked)).toThrow(/Could not find .* on the Craftcloud page/);
   expect(() => readQuote(fixture("upload"), asked)).toThrow();
 });
+
+test("an offer with free shipping is read with a shipping price of zero", () => {
+  const free = readOffers(fixture("free-shipping-offers")).filter((offer) => offer.shipping.amount === 0);
+  expect(free).toHaveLength(1);
+  expect(free[0]).toMatchObject({ delivered: { amount: 66.85, currency: "USD" }, production: { amount: 66.85, currency: "USD" }, importFees: true });
+});

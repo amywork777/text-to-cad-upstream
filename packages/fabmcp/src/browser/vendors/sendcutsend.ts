@@ -47,7 +47,7 @@ export const sendcutsend: BrowserAdapter = {
   id: "sendcutsend",
   consentEnv: "FABMCP_SENDCUTSEND_ALLOW_BROWSER",
   note:
-    "Uploads the DXF to SendCutSend's public quote page (https://app.sendcutsend.com/customer#/quote) without signing in, confirms the drawing units the site detected, " +
+    "Uploads the DXF to SendCutSend's public quote page (https://app.sendcutsend.com/customer#/quote) without signing in, confirms the drawing units (the DXF's own where it states them, otherwise the ones the site detected), " +
     "picks the requested material and thickness in the site's List View, sets the quantity, and reads the subtotal. It never opens the cart. Only DXF is automated, and the request must name a material and a thickness. " +
     "SendCutSend's terms of service (https://sendcutsend.com/terms-of-service/, last updated June 5th, 2026) have no clause on robots, scrapers or automated access; " +
     'they do say "You agree not to reproduce, duplicate, copy, sell, resell or exploit any portion of the Service ... without express written permission by us."',
@@ -71,8 +71,11 @@ export const sendcutsend: BrowserAdapter = {
     await upload.waitFor({ state: "attached" });
     await upload.setInputFiles(request.file.path);
 
-    // The site reads the drawing's units and preselects one. Keep its choice; `readQuote` reports the size it read.
+    // The site preselects a unit, and for some drawings it picks inches where the file says millimetres.
+    // Where the DXF states its units, choose that; otherwise keep the site's choice. `readQuote` reports the size it read.
     await page.locator(".confirm-units").waitFor();
+    const units = dxfUnits(Buffer.from(await request.file.read()).toString("latin1"));
+    if (units) await site.click(page.locator(`.confirm-units [data-testid="drawing-units-${units}"]`));
     await site.click(page.getByRole("button", { name: "Confirm", exact: true }));
 
     await site.click(page.getByText("List View", { exact: true }));
@@ -110,6 +113,12 @@ export function readMaterials(html: string): MaterialRow[] {
 }
 
 const words = (value: string): string[] => value.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+
+/** Pure: the units a DXF states in its header ($INSUNITS: 1 is inches, 4 is millimetres), if it states either. */
+export function dxfUnits(dxf: string): "in" | "mm" | undefined {
+  const code = /\$INSUNITS\s+70\s+(\d+)/.exec(dxf)?.[1];
+  return code === "1" ? "in" : code === "4" ? "mm" : undefined;
+}
 
 /**
  * Pure: find the one row a request such as "5052 aluminum .125", "304 stainless 3mm" or `6061 T6 Aluminum 0.25"` means.
