@@ -1,0 +1,85 @@
+import { readFileSync } from "node:fs";
+import { expect, test } from "vitest";
+import { chooseMaterial, daysUntil, readMaterials, readQuote, sendcutsend } from "../../../src/browser/vendors/sendcutsend.js";
+import type { Site } from "../../../src/browser/runtime.js";
+import type { QuoteRequest } from "../../../src/vendor.js";
+
+// Saved from the live site on 2026-12-14: clamp_plate.dxf, 5052 H32 Aluminum .125", quantity 2.
+const fixture = (name: string) => readFileSync(new URL(`../../fixtures/browser/sendcutsend/${name}.html`, import.meta.url), "utf8");
+const rows = readMaterials(fixture("materials"));
+const aluminum = { name: "5052 H32 Aluminum", thickness: ".125" };
+const context = { quantity: 2, shownQuantity: "2", material: aluminum, today: new Date(2026, 11, 14) };
+
+test("reads every material and thickness in the List View", () => {
+  expect(rows).toHaveLength(181);
+  expect(rows[0]).toEqual({ index: 0, name: "ABS Black", thickness: ".125" });
+  expect(rows.filter((row) => row.name === "5052 H32 Aluminum").map((row) => row.thickness)).toEqual([
+    ".040", ".063", ".080", ".090", ".100", ".125", ".187", ".250", ".313", ".375", ".500",
+  ]);
+});
+
+test("finds the one row a request means", () => {
+  expect(chooseMaterial(rows, "5052 H32 Aluminum .125")).toEqual({ index: 32, ...aluminum });
+  expect(chooseMaterial(rows, '5052 aluminum 0.125"')).toMatchObject(aluminum);
+  expect(chooseMaterial(rows, "0.125 in 5052 h32 aluminum")).toMatchObject(aluminum);
+  expect(chooseMaterial(rows, "5052 aluminum 3.2mm")).toMatchObject(aluminum);
+  expect(chooseMaterial(rows, "304 stainless .125")).toMatchObject({ name: "Stainless Steel (304 series)", thickness: ".125" });
+  expect(chooseMaterial(rows, "Brass .125")).toMatchObject({ name: "Brass", thickness: ".125" });
+});
+
+test("refuses to pick a material or a thickness for the person", () => {
+  expect(() => chooseMaterial(rows, "aluminum .125")).toThrow(/more than one SendCutSend material: 2024 T3 Aluminum; 5052 H32 Aluminum/);
+  expect(() => chooseMaterial(rows, "5052 aluminum")).toThrow(/Name a thickness: 5052 H32 Aluminum comes in \.040", \.063"/);
+  expect(() => chooseMaterial(rows, "5052 aluminum 3mm")).toThrow(/no 5052 H32 Aluminum at 3mm/);
+  expect(() => chooseMaterial(rows, "5052 aluminum .130")).toThrow(/no 5052 H32 Aluminum at \.130/);
+  expect(() => chooseMaterial(rows, "unobtainium .125")).toThrow(/lists no material matching "unobtainium"/);
+  expect(() => chooseMaterial(rows, ".125")).toThrow(/needs a material name/);
+});
+
+test("reads the subtotal the page showed for the quantity and material asked for", () => {
+  expect(readQuote(fixture("quote"), context)).toEqual({
+    quantity: 2,
+    currency: "USD",
+    total: 7.76,
+    unitPrice: 3.88,
+    leadTimeDays: 1,
+    url: "https://app.sendcutsend.com/customer#/quote",
+    excludes: ["shipping", "tax"],
+    notes: [
+      'Material: 5052 H32 Aluminum, .125" (3.2 MM).',
+      "SendCutSend read the drawing as 70 x 40 mm.",
+      "Cut only: no bending, tapping, hardware or finishing was selected.",
+      "Arrives as soon as: Tue, Dec 15 (SendCutSend's estimate, shown before a delivery address is known).",
+    ],
+  });
+});
+
+test("throws when the page priced something else", () => {
+  const html = fixture("quote");
+  expect(() => readQuote(html, { ...context, shownQuantity: "1" })).toThrow(/priced quantity 1, not the 2 asked for/);
+  // The page's subtotal is for 2; asking it to stand for 5 must fail even if the box said 5.
+  expect(() => readQuote(html, { ...context, quantity: 5, shownQuantity: "5" })).toThrow(/not 5 x 3.88/);
+  expect(() => readQuote(html, { ...context, material: { name: "6061 T6 Aluminum", thickness: ".125" } })).toThrow(/priced 5052 H32 Aluminum/);
+  expect(() => readQuote(html, { ...context, material: { name: "5052 H32 Aluminum", thickness: ".250" } })).toThrow(/priced 5052 H32 Aluminum \.125"/);
+});
+
+test("throws when the page is not the quote dialog", () => {
+  expect(() => readQuote("<div>Welcome Back!</div>", context)).toThrow(/Could not find the selected material/);
+  expect(() => readMaterials("<table><tbody></tbody></table>")).toThrow(/Could not find the material and thickness list/);
+  expect(() => readQuote(fixture("quote").replace(/class="cash"/g, 'class="gone"'), context)).toThrow(/Could not find the price each/);
+});
+
+test("turns a printed arrival date into days, across a year end", () => {
+  expect(daysUntil("Tue, Dec 15", new Date(2026, 11, 14))).toBe(1);
+  expect(daysUntil("Mon, Jan 4", new Date(2026, 11, 28))).toBe(7);
+  expect(daysUntil("soon", new Date(2026, 11, 14))).toBeUndefined();
+});
+
+test("asks for a material, DXF and no finish before opening any page", async () => {
+  const file = { path: "/tmp/a.dxf", name: "a.dxf", format: "dxf", sizeBytes: 1, read: async () => new Uint8Array() } as const;
+  const untouched = undefined as unknown as Site;
+  const quote = (request: QuoteRequest) => sendcutsend.quote?.(request, untouched);
+  await expect(quote({ file, quantity: 1 })).rejects.toMatchObject({ code: "rejected", message: expect.stringContaining("no default material") });
+  await expect(quote({ file: { ...file, name: "a.step", format: "step" }, quantity: 1, material: "5052 .125" })).rejects.toMatchObject({ code: "unsupported" });
+  await expect(quote({ file, quantity: 1, material: "5052 .125", finish: "anodize" })).rejects.toMatchObject({ code: "unsupported" });
+});

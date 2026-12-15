@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "fabmcp": {
+      "command": "node",
+      "args": ["packages/fabmcp/dist/bin.js"]
+    }
+  }
+}
