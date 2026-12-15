@@ -88,6 +88,7 @@ class EveryTestRunsInCI(unittest.TestCase):
             r"^apps/mcp/src/.*\.test\.tsx?$",                          # apps/mcp vitest.config.mjs
             r"^apps/api/src/[^/]*\.test\.mjs$",                         # test-api.sh (node --test)
             r"^apps/api/test/[^/]*\.test\.mjs$",                        # test-api-worker.sh (apps/api vitest.config.mjs)
+            r"^packages/fabmcp/test/.*\.test\.ts$",                     # test-fabmcp.sh (packages/fabmcp vitest.config.ts)
             r"^scripts/test/check-(dependencies|kit-boundaries|ui-strings)\.test\.mjs$",  # test-js.sh
             r"^tests/python/packages/cad(_server|_mcp)?/(.*/)?test_[^/]*\.py$",  # test-python.sh, test-floor.sh
             r"^tests/python/packages/kicad/(.*/)?test_[^/]*\.py$",       # test-kicad.sh
@@ -542,6 +543,9 @@ class ChangesRunWhatCanBreak(unittest.TestCase):
             # The API's Worker is tested in workerd; its handler's tests are static's, which runs on every change.
             "apps/api/src/worker.mjs": jobs_on("api"),
             "apps/api/package.json": jobs_on("api"),
+            # fabmcp is a server of its own: nothing else imports it, and it imports nothing here.
+            "packages/fabmcp/src/core.ts": jobs_on("fabmcp"),
+            "packages/fabmcp/package.json": jobs_on("fabmcp"),
             # The documentation site sets the install guide, the migration guides and its own pages,
             # and resolves their links: its build is their check. Its copy of the registry runs the
             # registry's test.
