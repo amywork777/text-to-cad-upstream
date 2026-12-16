@@ -1514,6 +1514,7 @@ def _row_summary(row, units):
             inputs.append(item)
     # A constrained sketch's dimensions are the feature's inputs too, named as a CAD tool names
     # them (D1@Sketch1), so the sizes that drive the sketch are changed where the feature is.
+    sketch_dimensions = set()
     for step in row["steps"]:
         drawn = _profile_sketch(step)
         for relation in getattr(drawn, "relations", []):
@@ -1521,9 +1522,12 @@ def _row_summary(row, units):
                 continue
             item = _input(SKETCH_DIMENSION_INPUTS.get(relation.kind, relation.kind), relation.raw, units)
             key = tuple(item["leaves"]) if item else ()
-            if item is None or not key or key in seen:
+            identity = (id(drawn), relation.name)
+            if item is None or not key or identity in sketch_dimensions:
                 continue
-            seen.add(key)
+            # Shared literals are shared source ownership, not duplicate dimensions. Keeping
+            # each relation lets hosts bind D1 and D2 even when both use WIDTH (or WIDTH/2).
+            sketch_dimensions.add(identity)
             inputs.append({**item, "label": f"{relation.name}@{drawn.name}"})
     # A line run more than once (in a loop) is counted; an operation written twice in it (an
     # extrude's Direction 2) is not.

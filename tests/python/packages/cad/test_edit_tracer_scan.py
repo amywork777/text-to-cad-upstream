@@ -77,5 +77,29 @@ class LoftConsumption(unittest.TestCase):
                 self.assertEqual([v["consumed"] for v in views], ["loft", "loft", "loft", None])
 
 
+class SketchDimensionInputs(unittest.TestCase):
+    def test_shared_source_leaf_keeps_every_dimension_and_deduplicates_only_repeated_consumption(self):
+        from types import SimpleNamespace
+        from cad.edit import tracer
+        width = tracer.TFloat(20, ("lit", "width"))
+        half = tracer.TFloat(10, ("div", ("lit", "width"), ("const", 2)))
+        sketch = SimpleNamespace(name="Profile", relations=[
+            SimpleNamespace(name="D1", dimension=True, kind="length", raw=width),
+            SimpleNamespace(name="D2", dimension=True, kind="length", raw=half),
+        ])
+        step = {"index": 0, "op": "extrude", "args": [("amount", width)]}
+        row = {"key": "part.py:10", "file": "part.py", "line": 10, "steps": [step, step]}
+        def input_for(name, value, units):
+            return {"leaves": ["width"], "value": float(value), "formula": "WIDTH" if value is width else "WIDTH/2"}
+        with mock.patch.object(tracer, "_source_line", return_value="part = extrude(profile, amount=WIDTH)"), \
+             mock.patch.object(tracer, "_row_kind", return_value="Boss-Extrude"), \
+             mock.patch.object(tracer, "_profile_sketch", return_value=sketch), \
+             mock.patch.object(tracer, "_feature_input", return_value={"leaves": ["width"], "label": "Height"}), \
+             mock.patch.object(tracer, "_input", side_effect=input_for):
+            inputs = tracer._row_summary(row, "mm")["inputs"]
+        self.assertEqual([i["label"] for i in inputs], ["Height", "D1@Profile", "D2@Profile"])
+        self.assertEqual(inputs[2]["formula"], "WIDTH/2")
+
+
 if __name__ == "__main__":
     unittest.main()
