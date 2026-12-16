@@ -2402,6 +2402,8 @@ def edit(request):
         return interference_check(request)
     if isinstance(request.get("command"), dict):
         return command(request)
+    if isinstance(request.get("native_splice"), dict):
+        return native_splice(request)
     if isinstance(request.get("splice"), dict):
         return splice(request)
     if isinstance(request.get("sketch"), dict):
@@ -3920,6 +3922,57 @@ def _from_cadgen(text, name, module="cad"):
     at = max((node.end_lineno for node in tree.body if isinstance(node, (ast.Import, ast.ImportFrom))), default=0)
     lines.insert(at, f"from {module} import {name}\n")
     return "".join(lines), 1
+
+
+def native_splice(request):
+    """Validate a native feature insertion in memory before replacing one source file."""
+    from cad.edit import commands
+    import tempfile
+    import os
+
+    global ROOT
+    script = Path(request["script"]).resolve()
+    ROOT = Path(request.get("root") or script.parent).resolve()
+    spec = request["native_splice"]
+    path = (ROOT / str(spec.get("file") or "")).resolve()
+    try:
+        path.relative_to(ROOT)
+    except ValueError:
+        return {"ok": False, "error": "Native source insertion is outside the project."}
+    files = request.get("files") or {}
+    rel = path.relative_to(ROOT).as_posix()
+    if path != script or rel not in files:
+        return {"ok": False, "error": "Native insertion must target the traced model script."}
+    def changed():
+        return any(_changed_since(ROOT / file, digest) for file, digest in files.items())
+    if changed():
+        return {"ok": False, "error": "The source changed before native insertion."}
+    old = _read(path)
+    try:
+        new = commands.splice(old, spec.get("hunks") or [])
+        UNSAVED[str(path)] = new
+        candidate = trace(request)
+    except Exception as error:
+        candidate = {"ok": False, "error": str(error)}
+    finally:
+        UNSAVED.clear()
+    if not candidate.get("ok") or changed():
+        trace(request)
+        return {"ok": False, "error": candidate.get("error") or "The source changed while validating the native insertion."}
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as staged:
+        staged.write(new)
+        temporary = Path(staged.name)
+    try:
+        temporary.chmod(path.stat().st_mode)
+        if changed():
+            return {"ok": False, "error": "The source changed while saving the native insertion."}
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+    result = trace(request)
+    result["change"] = {"kind": "native-insert", "file": rel, "line": min((int(h["start"]) for h in spec["hunks"]), default=1),
+                        "undo": {"file": rel, "hunks": commands.hunks(new, old)}, "redo": spec, "build": False}
+    return result
 
 
 def splice(request):
