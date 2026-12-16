@@ -172,6 +172,23 @@ class EditService(unittest.TestCase):
         self.assertEqual((length["name"], length["display"]), ("Length", "20"))
         self.assertIsNone(state.get("mesh"))
 
+    def test_native_sync_writes_hash_checked_source_without_scheduling_exports(self):
+        from unittest.mock import Mock, patch
+        state = self.service.state(self.file)
+        width = next(p for p in state["params"] if p["name"] == "WIDTH")
+        builds = Mock()
+        builds.snapshot.return_value = {"scripts": [], "documents": [], "done": 0, "error": None}
+        with patch.object(self.service, "_builds", builds):
+            changed = self.service.change({"file": self.file, "literal": width["id"], "text": "24",
+                                           "files": state["files"], "rebuild": False})
+            self.assertTrue(changed["ok"], changed.get("error"))
+            builds.start.assert_not_called()
+            self.assertIn("WIDTH = 24", (self.root / "sizes.py").read_text())
+            refused = self.service.change({"file": self.file, "literal": width["id"], "text": "30",
+                                           "files": state["files"], "rebuild": False})
+            self.assertFalse(refused["ok"])
+            builds.start.assert_not_called()
+
     def test_unchanged_files_are_not_read_again(self):
         state = self.service.state(self.file)
         self.assertTrue(self.service.state(self.file, state["files"])["unchanged"])

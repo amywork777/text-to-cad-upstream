@@ -736,7 +736,8 @@ def {function}():
 
     def change(self, payload: dict) -> dict:
         """One number changed in the part's source, or a command's line written, then the parts
-        that use the changed file built again. ``adopt``: a STEP brought in made a part (``adopt``).
+        that use the changed file built again. ``rebuild=False`` skips export builds for a native
+        editor that has already evaluated its model; source hashes and tracing still apply. ``adopt``: a STEP brought in made a part (``adopt``).
         ``build``, alone: the part built as it is, changing nothing -- Studio's New part, whose script
         is written and then built before its document is opened (``editable`` says when it is)."""
         if isinstance(payload.get("adopt"), dict):
@@ -757,7 +758,7 @@ def {function}():
         if isinstance(made, dict):
             self._note(root, request, made, reply)
         self._keep_read(script, reply)
-        if isinstance(made, dict) and made.get("build", True) and self._builds is not None:
+        if isinstance(made, dict) and made.get("build", True) and payload.get("rebuild") is not False and self._builds is not None:
             self._builds.start(dependents(root, made["file"]))
         return {**reply, "root": str(root), "building": self.building()}
 
