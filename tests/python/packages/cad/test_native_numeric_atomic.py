@@ -67,3 +67,45 @@ class NativeNumericAtomic(unittest.TestCase):
                 self.assertTrue(ask.call_args.args[0]['native_validate'])
                 editor.change({'file':str(script),'files':initial['files'],'literal':literal,'text':'8'})
                 self.assertNotIn('native_validate',ask.call_args.args[0])
+
+    def test_native_edit_rehydrates_registry_after_another_part_was_traced(self):
+        with tempfile.TemporaryDirectory() as folder:
+            script,request,initial,literal=self.fixture(folder)
+            other=script.parent/'other.py'
+            other.write_text('import build123d as bd\nfrom cad import model\nWIDTH=10\n@model\ndef other():\n    return bd.Box(WIDTH,10,10)\n')
+            tracer.trace({**request,'script':str(other)})
+            self.assertNotIn(literal,tracer.LITERALS)
+            before=script.read_bytes();other_before=other.read_bytes()
+            reply=tracer.edit({**request,'files':initial['files'],'literal':literal,'text':'8','native_validate':True})
+            self.assertFalse(reply['ok']);self.assertIn('height too short',reply['error'])
+            self.assertEqual(script.read_bytes(),before);self.assertEqual(other.read_bytes(),other_before)
+            reply=tracer.edit({**request,'files':initial['files'],'literal':literal,'text':'70','native_validate':True})
+            self.assertTrue(reply['ok'],reply.get('error'))
+            self.assertIn(b'HEIGHT = 70',script.read_bytes())
+
+    def test_restored_source_uses_current_literal_span_and_rejects_old_hashes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            script,request,initial,literal=self.fixture(folder)
+            script.write_bytes(script.read_bytes().replace(b'HEIGHT = 60',b'HEIGHT = 60.0'))
+            restored=tracer.trace(request)
+            # Simulate another part's trace evicting the numeric registry while
+            # the restored source's editor and native projection stay cached.
+            tracer.LITERALS.clear()
+            reply=tracer.edit({**request,'files':initial['files'],'literal':literal,'text':'70','native_validate':True})
+            self.assertFalse(reply['ok']);self.assertIn(b'HEIGHT = 60.0',script.read_bytes())
+            reply=tracer.edit({**request,'files':restored['files'],'literal':literal,'text':'70','native_validate':True})
+            self.assertTrue(reply['ok'],reply.get('error'))
+            self.assertIn(b'HEIGHT = 70.0',script.read_bytes())
+
+    def test_native_structural_splice_prepares_target_context_after_other_part(self):
+        from cad.edit import commands
+        with tempfile.TemporaryDirectory() as folder:
+            script,request,initial,literal=self.fixture(folder)
+            other=script.parent/'other.py';other.write_text(SOURCE.replace('HEIGHT = 60','HEIGHT = 45'))
+            tracer.trace({**request,'script':str(other)})
+            before=script.read_bytes();other_before=other.read_bytes()
+            new=before.decode().replace('    return bd.Box','    # native structure transaction\r\n    return bd.Box')
+            reply=tracer.edit({**request,'files':initial['files'],'native_validate':True,
+                              'native_splice':{'file':'part.py','hunks':commands.hunks(before.decode(),new)}})
+            self.assertTrue(reply['ok'],reply.get('error'))
+            self.assertEqual(script.read_bytes(),new.encode());self.assertEqual(other.read_bytes(),other_before)

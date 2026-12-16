@@ -2435,6 +2435,21 @@ _CHANGES = ("native_splice", "command", "preview", "mass", "draft_check", "inter
 def edit(request):
     if not any(key in request for key in _CHANGES):
         return trace(request)
+    if request.get("native_validate"):
+        # STATE is per script, but LITERALS/SKETCHES/FILES belong to the most
+        # recent trace. A cached editor can send a change after another part was
+        # read. Rehydrate every native edit's exact source context before dispatch.
+        files = request.get("files") or {}
+        root = Path(request.get("root") or Path(request["script"]).parent).resolve()
+        if not files:
+            return {"ok": False, "error": "Native edits require current source hashes."}
+        if any(_changed_since(root / name, digest) for name, digest in files.items()):
+            return {"ok": False, "error": "The source changed before native editing. Look again."}
+        prepared = trace(request)
+        if not prepared.get("ok"):
+            return prepared
+        if prepared.get("files") != files or any(_changed_since(root / name, digest) for name, digest in files.items()):
+            return {"ok": False, "error": "The source changed while preparing native editing."}
     if isinstance(request.get("preview"), dict):
         return preview(request)
     if isinstance(request.get("mass"), dict):
