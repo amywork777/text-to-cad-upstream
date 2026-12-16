@@ -1195,7 +1195,8 @@ def plan(spec: dict, *, steps: list[dict], shape, level: int, units: str, litera
             tool = (f"({tool} + {names('Cone')}({same('diameter', diameter, writer.length(diameter, '/2'))}, "
                     f"{same('csk_diameter', sink, writer.length(sink, '/2'))}, {writer.length(height)}, {under}))")
             shown += [("Countersink diameter", sink, units_word), ("Countersink angle", angle, "deg")]
-        code = f"{var} -= {moved}{names('Plane')}({face}) * {tool}"
+        placed_tool = f"{names('Plane')}({face}) * {tool}"
+        code = f"{var} -= {moved}({placed_tool})" if moved else f"{var} -= {placed_tool}"
         if len(places) > 1:
             # Several holes, one feature: the same hole at each place, `Pos(*at)` from the face's center.
             spatial = any(place["Z"] for place in places)
@@ -1203,7 +1204,7 @@ def plan(spec: dict, *, steps: list[dict], shape, level: int, units: str, litera
             first = [same(axis.lower(), offsets[axis], writer.length(offsets[axis])) if offsets[axis] else "0" for axis in axes]
             rest = [[writer.length(place[axis]) if place[axis] else "0" for axis in axes] for place in places[1:]]
             listed = ", ".join(f"({', '.join(each)})" for each in [first, *rest])
-            code = f"{var} -= [{names('Pos')}(*at) * {names('Plane')}({face}) * {tool} for at in ({listed})]"
+            code = f"{var} -= [{names('Pos')}(*at) * ({names('Plane')}({face}) * {tool}) for at in ({listed})]"
         what = "through all" if through else "a blind hole"
         if kind in ("counterbore", "countersink", "tapped"):
             what = f"{ {'counterbore': 'counterbored', 'countersink': 'countersunk'}.get(kind, kind)}, {what}"

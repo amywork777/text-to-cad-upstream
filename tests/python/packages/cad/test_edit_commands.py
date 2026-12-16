@@ -297,7 +297,7 @@ class BlockCommands(Commands):
         self.assertIn("off that face", off["error"])
         reply = self.command(file, state, "hole", BLOCK_TOP, {"diameter": "2", "depth": "3", "x": "5"})
         self.assertTrue(reply["ok"], reply.get("error"))
-        self.assertIn("part -= Pos(5, 0) * Plane(part.faces().sort_by(Axis.Z)[-1]) * Cylinder(2/2, 3, "
+        self.assertIn("part -= Pos(5, 0) * (Plane(part.faces().sort_by(Axis.Z)[-1]) * Cylinder(2/2, 3, "
                       "align=(Align.CENTER, Align.CENTER, Align.MAX))", (root / "block.py").read_text(encoding="utf-8"))
         hole = reply["rows"][-1]
         self.assertEqual(hole["kind"], "Hole")
@@ -307,7 +307,7 @@ class BlockCommands(Commands):
         root, file, state = self.open(BLOCK, "block.step")
         reply = self.command(file, state, "hole", BLOCK_TOP, {"diameter": "2", "depth": "3", "x": "5", "more": [{"x": "-5"}, {"x": "0", "y": "2.5"}]})
         self.assertTrue(reply["ok"], reply.get("error"))
-        self.assertIn("part -= [Pos(*at) * Plane(part.faces().sort_by(Axis.Z)[-1]) * Cylinder(2/2, 3, align=(Align.CENTER, Align.CENTER, Align.MAX)) "
+        self.assertIn("part -= [Pos(*at) * (Plane(part.faces().sort_by(Axis.Z)[-1]) * Cylinder(2/2, 3, align=(Align.CENTER, Align.CENTER, Align.MAX))) "
                       "for at in ((5, 0), (-5, 0), (0, 2.5))]\n", (root / "block.py").read_text(encoding="utf-8"))
         hole = next(feature for feature in reply["features"] if feature["kind"] == "Hole")
         self.assertEqual({key: hole["edit"]["values"].get(key) for key in ("x", "y", "more")},
@@ -410,20 +410,48 @@ SLANTED = {"selector": "f99", "type": "plane", "center": [0.0, 7.0, 2.0], "size"
 
 
 class SlantedHoles(Commands):
+    def test_hole_offsets_are_world_coordinates_on_rotated_face_frame(self):
+        from cad.edit import tracer
+        source = {"plate.py": """import build123d as bd
+from cad import model
+from cad.sketch import Sketch
+@model
+def plate():
+    side = Sketch("Side", plane="Right")
+    side.polyline((0, 0), (45, 0), (45, 6), (0, 6), closed=True)
+    part = bd.extrude(side.face(), amount=80)
+    return part
+"""}
+        root, file, state = self.open(source, "plate.step")
+        reply = self.command(file, state, "hole", [face("f1", (40, 22.5, 6), 3600)],
+                             {"diameter": "4", "depth": "6", "x": "-20", "y": "-2.5"})
+        self.assertTrue(reply["ok"], reply.get("error"))
+        script = str((root / "plate.py").resolve())
+        result = tracer.trace({"script": script, "root": str(root), "mesh": False})
+        self.assertTrue(result["ok"], result.get("error"))
+        cut = next(step for step in reversed(tracer.STATE[script]["steps"]) if step["op"] == "cut")
+        tool = dict(cut["args"])["other"]
+        at = tool.bounding_box().center()
+        self.assertAlmostEqual(at.X, 20)
+        self.assertAlmostEqual(at.Y, 20)
+        self.assertAlmostEqual(at.Z, 3)
+        feature = next(f for f in reply["features"] if f["kind"] == "Hole")
+        self.assertEqual(feature["edit"]["values"]["x"], "-20")
+
     def test_a_hole_on_a_slanted_face_goes_where_it_is_put_on_the_face(self):
         root, file, state = self.open(WEDGE, "wedge.step")
+        refused = self.command(file, state, "hole", [SLANTED], {"diameter": "3", "z": "3"})
+        self.assertFalse(refused["ok"])
+        self.assertIn("2.12 mm off the face", refused["error"])
         # Along X and down the slope, as a click there gives them, to the places the panel shows.
         reply = self.command(file, state, "hole", [SLANTED], {"diameter": "3", "x": "5", "y": "1.004", "z": "-1"})
         self.assertTrue(reply["ok"], reply.get("error"))
         text = (root / "wedge.py").read_text(encoding="utf-8")
         # Put back on the face's plane: a hair off it would leave the hole off the face.
-        self.assertIn("part -= Pos(5, 1.002, -1.002) * Plane(part.faces()", text)
+        self.assertIn("part -= Pos(5, 1.002, -1.002) * (Plane(part.faces()", text)
         hole = next(feature for feature in reply["features"] if feature["kind"] == "Hole")
         self.assertEqual(hole["edit"]["values"]["type"], "simple")
         self.assertEqual({axis: hole["edit"]["values"][axis] for axis in "xyz"}, {"x": "5", "y": "1.002", "z": "-1.002"})
-        refused = self.command(file, reply, "hole", [SLANTED], {"diameter": "3", "z": "3"})
-        self.assertFalse(refused["ok"])
-        self.assertIn("2.12 mm off the face", refused["error"])
 
 
 # The tray's rim as the viewer reads it: its top face, 40 by 20 rounded at the corners round the
@@ -455,8 +483,8 @@ class RimHoles(Commands):
         # Clicked on the rim's right side, 19 along X from its center, as the panel takes the click.
         reply = self.command(file, state, "hole", [RIM], {"diameter": "1", "depth": "3", "x": "19", "y": "0"})
         self.assertTrue(reply["ok"], reply.get("error"))
-        self.assertIn("    tray -= Pos(19, 0) * Plane(tray.faces().sort_by(Axis.Z)[-1]) * Cylinder(1/2, 3, "
-                      "align=(Align.CENTER, Align.CENTER, Align.MAX))\n    return tray\n", script.read_text(encoding="utf-8"))
+        self.assertIn("    tray -= Pos(19, 0) * (Plane(tray.faces().sort_by(Axis.Z)[-1]) * Cylinder(1/2, 3, "
+                      "align=(Align.CENTER, Align.CENTER, Align.MAX)))\n    return tray\n", script.read_text(encoding="utf-8"))
         # Drilled there: what it took out, found from how far the center of mass moved, is 19 along X
         # and 1.5 under the rim.
         drilled = self.service.change({"file": file, "mass": {}, "files": reply["files"]})["mass"]
@@ -609,8 +637,8 @@ class EditingFeatures(Commands):
         edited = self.edit(file, made, hole, {"diameter": "3", "depth": "", "x": "5", "y": "-2"})
         self.assertTrue(edited["ok"], edited.get("error"))
         text = (root / "block.py").read_text(encoding="utf-8")
-        self.assertIn("part -= Pos(5, -2) * Plane(part.faces().sort_by(Axis.Z)[-1]) * Cylinder(3/2, part.bounding_box().diagonal, "
-                      "align=(Align.CENTER, Align.CENTER, Align.MAX))\n", text)
+        self.assertIn("part -= Pos(5, -2) * (Plane(part.faces().sort_by(Axis.Z)[-1]) * Cylinder(3/2, part.bounding_box().diagonal, "
+                      "align=(Align.CENTER, Align.CENTER, Align.MAX)))\n", text)
         self.assertEqual(text.count("Cylinder("), 1)
 
     def test_a_pattern_turns_to_another_direction_and_keeps_what_it_repeats(self):
