@@ -189,6 +189,19 @@ class EditService(unittest.TestCase):
             self.assertFalse(refused["ok"])
             builds.start.assert_not_called()
 
+    def test_native_insertion_dispatches_through_service_and_tracer(self):
+        from cad.edit.commands import hunks
+        state = self.service.state(self.file)
+        script = self.root / "plate.py"
+        before = script.read_text()
+        after = before.replace("return Box(WIDTH, 10, THICKNESS)", "return Box(WIDTH, 12, THICKNESS)")
+        changed = self.service.change({"file": self.file, "files": state["files"], "rebuild": False,
+                                       "native_splice": {"file": "plate.py", "hunks": hunks(before, after)}})
+        self.assertTrue(changed["ok"], changed.get("error"))
+        self.assertEqual(changed["change"]["kind"], "native-insert")
+        self.assertEqual(script.read_text(), after)
+        self.assertFalse(changed["change"]["build"])
+
     def test_unchanged_files_are_not_read_again(self):
         state = self.service.state(self.file)
         self.assertTrue(self.service.state(self.file, state["files"])["unchanged"])
