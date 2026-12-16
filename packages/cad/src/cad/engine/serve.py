@@ -1323,12 +1323,16 @@ class Server:
         """A model's document, version ``version``, held from now on whatever becomes of its worker
         (the daemon's drain: ``models.Models.drain``): its served structure and shapes, and the whole
         document as ``xbf`` bytes, its animations' record with it. Evicted, all of it goes."""
-        lock = self.model_locks.setdefault(ident, threading.Lock())
-        with lock:
-            with self.load_lock:
-                doc = self.served[self.put(ident, structure, shapes, grow=False)]
-                doc.xbf, doc._size = xbf, None  # counted again, its xbf bytes with it
-                self.model_versions[ident] = version
+        # A viewer holds its model lock while awaiting a worker lease. A
+        # replacement lease drains its old worker first: taking that model lock
+        # here would deadlock retirement against the waiting viewer.
+        with self.load_lock:
+            current = self.model_loaders.get(ident)
+            if current is not None and current[2] != version:
+                return  # do not publish an older retirement over a newer build
+            doc = self.served[self.put(ident, structure, shapes, grow=False)]
+            doc.xbf, doc._size = xbf, None
+            self.model_versions[ident] = version
         self._grown()
 
     def keep_preview(self, ident: str, structure: dict[str, Any], shapes: dict[str, bytes]) -> None:
@@ -1707,22 +1711,39 @@ class Server:
             # No kernel work on the HTTP thread: the loader asks the owning worker, and one no
             # worker holds any more says so (``NotHeld``): nothing is run to bring it back.
             with self.model_locks[ident]:
-                _label, load, version = self.model_loaders[ident]
-                with self.load_lock:
-                    doc = self.served.get(ident) if self.model_versions.get(ident) == version else None
-                    if doc is not None:
-                        self.used[ident] = next(self.uses)
-                if doc is None:
-                    # Its structure and shapes; and, read from the engine's cache, its xbf bytes third.
-                    loaded = load()
+                while True:
+                    with self.load_lock:
+                        _label, load, version = self.model_loaders[ident]
+                        doc = self.served.get(ident) if self.model_versions.get(ident) == version else None
+                        if doc is not None:
+                            self.used[ident] = next(self.uses)
+                            return doc
+                    # Retirement may publish whole bytes while this load waits.
+                    try:
+                        loaded = load()
+                    except Exception:
+                        # The leased worker may have retired during this request;
+                        # its drained document (or a newer generation) wins.
+                        with self.load_lock:
+                            current = self.model_loaders.get(ident)
+                            recovered = (current is not None and current[2] != version) or (
+                                self.model_versions.get(ident) == version and ident in self.served)
+                        if recovered:
+                            continue
+                        raise
                     structure, shapes = loaded[0], loaded[1]
-                    with self.load_lock:  # held at its version before it can be evicted
-                        doc = self.served[self.put(ident, structure, shapes, grow=False)]
-                        if len(loaded) > 2:
-                            doc.xbf, doc._size = loaded[2], None
-                        self.model_versions[ident] = version
+                    with self.load_lock:
+                        current = self.model_loaders.get(ident)
+                        if current is not None and current[2] != version:
+                            continue  # a newer build replaced this pending read
+                        doc = self.served.get(ident) if self.model_versions.get(ident) == version else None
+                        if doc is None:
+                            doc = self.served[self.put(ident, structure, shapes, grow=False)]
+                            if len(loaded) > 2:
+                                doc.xbf, doc._size = loaded[2], None
+                            self.model_versions[ident] = version
                     self._grown(ident)
-            return doc
+                    return doc
         if ident not in self.served and ident in self.files:
             self.add(Path(self.files[ident]))  # an evicted file, read again: reading runs no code
         with self.load_lock:
