@@ -344,7 +344,7 @@ def _made(statement: ast.stmt) -> set:
     return _names(statement, ast.Store) - _changed(statement)
 
 
-def move(text: str, lines: list[int], title: str, to: int | None, path: str = "<part>") -> tuple[str, int]:
+def move(text: str, lines: list[int], title: str, to: int | None, path: str = "<part>", *, native_selectors=frozenset(), native_comments=False) -> tuple[str, int]:
     """``text`` with the feature made on ``lines`` moved, as SolidWorks' design tree reorders a
     feature dragged to another place: its statements cut and written again just above line ``to``
     (None: at the end, before the part is returned), and the line it now starts on. Refused when it
@@ -388,7 +388,7 @@ def move(text: str, lines: list[int], title: str, to: int | None, path: str = "<
     for mine in statements:
         for other in jumped:
             shared = sorted((_changed(mine) & (_reads(other) - _changed(other))) | (_changed(other) & (_reads(mine) - _changed(mine))))
-            if shared:
+            if shared and mine.lineno not in native_selectors and other.lineno not in native_selectors:
                 raise DeleteError(f"{title} and line {other.lineno} both use {shared[0]}, and one changes it, so they cannot change places.")
     source = text.splitlines(keepends=True)
     newline = _newline(text)
@@ -396,7 +396,106 @@ def move(text: str, lines: list[int], title: str, to: int | None, path: str = "<
         source[-1] += newline
     block = [line for statement in statements for line in source[statement.lineno - 1:statement.end_lineno]]
     spans = {line for statement in statements for line in range(statement.lineno, statement.end_lineno + 1)}
+    if native_comments:
+        for statement in statements:
+            cursor = statement.lineno - 1
+            while cursor > 0 and source[cursor-1].lstrip().startswith('#'):
+                spans.add(cursor)
+                cursor -= 1
+        block = [source[number-1] for number in sorted(spans)]
     kept = [(number, line) for number, line in enumerate(source, 1) if number not in spans]
     head = [line for number, line in kept if number < to]
     tail = [line for number, line in kept if number >= to]
     return "".join(head + block + tail), len(head) + 1
+
+
+def _native_selector(node):
+    """A bounded pure body-selection expression, not an arbitrary helper call."""
+    methods = {'edges', 'faces', 'filter_by', 'sort_by', 'group_by', 'first', 'last'}
+    if not any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ('edges', 'faces') for n in ast.walk(node)):
+        return None
+    for item in ast.walk(node):
+        if isinstance(item, ast.Call) and (not isinstance(item.func, ast.Attribute) or item.func.attr not in methods):
+            return None
+        if isinstance(item, (ast.NamedExpr, ast.Lambda, ast.ListComp, ast.GeneratorExp, ast.DictComp, ast.SetComp)):
+            return None
+    cursor = node
+    while isinstance(cursor, (ast.Call, ast.Attribute, ast.Subscript)):
+        if isinstance(cursor, ast.Call):
+            cursor = cursor.func.value
+        else:
+            cursor = cursor.value
+    return cursor.id if isinstance(cursor, ast.Name) else None
+
+
+def native_move(text, lines, title, to, path='<part>'):
+    """Move an exclusive pure selector with its feature; preserve source comments."""
+    tree = ast.parse(text, path)
+    function = _function_at(tree, min(lines))
+    if function is None:
+        raise DeleteError('Native history requires a straight-line model function.')
+    selected = [s for s in function.body if any(s.lineno <= line <= s.end_lineno for line in lines)]
+    if any(isinstance(s, _COMPOUND) for s in selected):
+        raise DeleteError('Native history does not reorder compound statements.')
+    selectors = set()
+    selected_nodes = {id(n) for s in selected for n in ast.walk(s)}
+    needed = set().union(*(_reads(s) for s in selected))
+    for statement in function.body:
+        if not isinstance(statement, ast.Assign) or len(statement.targets) != 1 or not isinstance(statement.targets[0], ast.Name):
+            continue
+        name = statement.targets[0].id
+        if name not in needed or statement.lineno >= min(lines) or not _native_selector(statement.value):
+            continue
+        assignments = [n for n in ast.walk(function) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store) and n.id == name]
+        outside = [n for n in ast.walk(function) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id == name and id(n) not in selected_nodes]
+        if len(assignments) == 1 and not outside:
+            selectors.add(statement.lineno)
+            lines = sorted(set(lines) | set(range(statement.lineno, statement.end_lineno+1)))
+    return move(text, lines, title, to, path, native_selectors=selectors, native_comments=True)
+
+
+def native_delete(text, lines, title, path='<part>', *, finishing_lines=()):
+    """Keep finishing aliases and every inline comment in a native deletion."""
+    import io
+    import tokenize
+    tree = ast.parse(text, path)
+    function = _function_at(tree, min(lines))
+    if function is None:
+        raise DeleteError('Native history requires a model function.')
+    aliases = TextEdits(text)
+    kept_lines = set()
+    for statement in function.body:
+        if statement.lineno not in finishing_lines or statement.lineno != statement.end_lineno:
+            continue
+        if not isinstance(statement, ast.Assign) or len(statement.targets) != 1 or not isinstance(statement.targets[0], ast.Name):
+            continue
+        value = statement.value
+        if not isinstance(value, ast.Call) or not isinstance(value.func, ast.Attribute) or value.func.attr not in ('fillet', 'chamfer'):
+            continue
+        receiver = value.func.value
+        base = _native_selector(value.args[0]) if value.args else None
+        if base is None and isinstance(receiver, ast.Name) and receiver.id not in ('bd', 'build123d'):
+            base = receiver.id
+        if base and base != statement.targets[0].id and any(base in _names(s, ast.Store) for s in function.body if s.lineno < statement.lineno):
+            aliases.replace_node(value, base)
+            kept_lines.add(statement.lineno)
+    candidate = aliases.apply()
+    removing = sorted(set(lines)-kept_lines)
+    if not removing:
+        return candidate, min(lines)
+    _, statements, plan = _plan(candidate, removing, title, path, 'remove')
+    result = plan.edits.apply()
+    removed_spans = {line for s in plan.removed for line in range(s.lineno,s.end_lineno+1)}
+    comments = []
+    original_lines = candidate.splitlines(keepends=True)
+    for token in tokenize.generate_tokens(io.StringIO(candidate).readline):
+        if token.type == tokenize.COMMENT and token.start[0] in removed_spans:
+            original = original_lines[token.start[0]-1]
+            indent = original[:len(original)-len(original.lstrip())]
+            comments.append(indent+token.string+_newline(text))
+    first = min(s.lineno for s in statements)
+    if comments:
+        output = result.splitlines(keepends=True)
+        output[first-1:first-1] = comments
+        result = ''.join(output)
+    return result, first
