@@ -1026,6 +1026,13 @@ def plan(spec: dict, *, steps: list[dict], shape, level: int, units: str, litera
         at = span["last"]
     if bar is not None and not replacing:
         at = bar - 1
+    elif command in ("fillet", "chamfer") and not replacing and body.name is not None:
+        last = body.function.body[-1]
+        if isinstance(last, ast.Return) and isinstance(last.value, ast.Name) and last.value.id == var:
+            # The last feature can have checks that compare its result against
+            # an earlier body. Run those checks before appending another feature.
+            checks = [stmt.end_lineno for stmt in body.function.body if isinstance(stmt, ast.Assert)]
+            at = max([at, *checks])
     # Edges or faces picked again replace the feature's own; otherwise it keeps them as written.
     fixed = None if kept is not None and selection and picked_var else kept
 
