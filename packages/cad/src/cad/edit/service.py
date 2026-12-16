@@ -752,6 +752,8 @@ def {function}():
         if isinstance(payload.get("drawing"), dict):
             return {**self.drawing(root, script, _drawn(payload["file"], script), payload["drawing"]), "root": str(root), "building": self.building()}
         request = {key: payload[key] for key in _CHANGE_KEYS if key in payload}
+        if payload.get("rebuild") is False:
+            request["native_validate"] = True
         reply = self._tracer.ask({**request, "script": str(script), "root": str(root), "op": "edit", "mesh": False,
                                   **_project_units(root)})
         made = reply.get("change") if reply.get("ok") else None

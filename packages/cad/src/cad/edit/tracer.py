@@ -2351,7 +2351,7 @@ def _changed_since(path, expected_hash):
     return bool(expected_hash) and hashlib.sha256(Path(path).read_bytes()).hexdigest()[:16] != expected_hash
 
 
-def _write_literal(literal, text, expected_hash):
+def _literal_source(literal, text, expected_hash):
     path = Path(literal["path"])
     source = _read(path)
     if _changed_since(path, expected_hash):
@@ -2362,7 +2362,50 @@ def _write_literal(literal, text, expected_hash):
     if old != literal["text"]:
         raise RuntimeError(f"{literal['file']} line {literal['line']} no longer reads {literal['text']}.")
     lines[literal["line"] - 1] = (row[: literal["col"]] + text.encode() + row[literal["end"] :]).decode()
-    _write(path, "".join(lines))
+    return path, "".join(lines)
+
+
+def _write_literal(literal, text, expected_hash):
+    path, source = _literal_source(literal, text, expected_hash)
+    _write(path, source)
+
+
+def _validated_literal(request, literal, text):
+    """Validate a native numeric source candidate in memory before any disk write."""
+    import os
+    import tempfile
+    files = request.get("files") or {}
+    if literal["file"] not in files:
+        return {"ok": False, "error": "Native numeric edits require current source hashes."}
+    root = Path(request.get("root") or Path(request["script"]).parent).resolve()
+    def changed():
+        return any(_changed_since(root / name, digest) for name, digest in files.items())
+    try:
+        path, source = _literal_source(literal, text, files[literal["file"]])
+        path.resolve().relative_to(root)
+        if changed():
+            return {"ok": False, "error": "The source changed before native numeric validation."}
+        UNSAVED[str(path.resolve())] = source
+        candidate = trace(request)
+    except Exception as error:
+        candidate = {"ok": False, "error": str(error)}
+    finally:
+        UNSAVED.clear()
+    if not candidate.get("ok") or changed():
+        trace(request)
+        return {"ok": False, "error": candidate.get("error") or "The source changed during native numeric validation."}
+    with tempfile.NamedTemporaryFile(mode="wb", dir=path.parent, delete=False) as staged:
+        staged.write(source.encode("utf-8"))
+        temporary = Path(staged.name)
+    try:
+        temporary.chmod(path.stat().st_mode)
+        if changed():
+            trace(request)
+            return {"ok": False, "error": "The source changed before saving the native numeric edit."}
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return trace(request)
 
 
 def _solve(expr, leaf, target):
@@ -2445,7 +2488,7 @@ def edit(request):
         except Exception:
             return {"ok": False, "error": f"{request['text']} is not a number."}
         old_value = literal["value"]
-        _write_literal(literal, literal_text(value, literal["text"]), files.get(literal["file"]))
+        text = literal_text(value, literal["text"])
         change = {"literal": literal["id"], "name": literal["name"] or literal["text"], "file": literal["file"], "line": literal["line"], "from": literal["text"], "to": literal_text(value, literal["text"]), "was": old_value}
     else:
         state = STATE[script]
@@ -2480,10 +2523,14 @@ def edit(request):
         literal = LITERALS[leaf]
         value = _solve(expr, leaf, target)
         text = literal_text(round(value, 6), literal["text"])
-        _write_literal(literal, text, files.get(literal["file"]))
         change = {"literal": literal["id"], "name": literal["name"] or literal["text"], "file": literal["file"], "line": literal["line"], "from": literal["text"], "to": text, "was": literal["value"]}
-    traced = trace(request)
-    traced["change"] = change
+    if request.get("native_validate"):
+        traced = _validated_literal(request, literal, text)
+    else:
+        _write_literal(literal, text, files.get(literal["file"]))
+        traced = trace(request)
+    if traced.get("ok") or not request.get("native_validate"):
+        traced["change"] = change
     return traced
 
 
