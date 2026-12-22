@@ -50,6 +50,7 @@ import os
 import re
 import sys
 import tokenize
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Callable, Iterator
 
@@ -111,24 +112,42 @@ class Declared:
 # --- declaring ------------------------------------------------------------------------------------
 
 
+# Edit mode opts in only while loading a traced script. Normal runs and recorded builds still return
+# plain numbers; the engine need not know the editor's numeric wrapper or import the editor.
+_TRACED_DEFAULTS: ContextVar[bool] = ContextVar("cad_parameter_traced_defaults", default=False)
+
+
+@contextlib.contextmanager
+def _traced_defaults() -> Iterator[None]:
+    """Keep validated defaults' expression wrappers during an editor's load, scoped to that load."""
+    token = _TRACED_DEFAULTS.set(True)
+    try:
+        yield
+    finally:
+        _TRACED_DEFAULTS.reset(token)
+
+
 def _number(value: Any, what: str) -> int | float:
     """``value`` as a declaration's number, plain: an ``int`` or ``float`` (never a ``bool``), finite. A number
-    of either's subclass is the plain number it is: Edit mode's tracer reads each literal of a script as one
-    (``cad.edit.tracer``'s ``TFloat`` and ``TInt``), and a default computed from them is one too."""
+    of either's subclass (a wrapper an editor puts around a script's literals, ``numpy.float64``, an
+    ``IntEnum``) is taken as the plain number it holds, read by ``int``'s or ``float``'s own conversion, never
+    the subclass's, and checked as that number."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise TypeError(f"{what} is a number (an int or a float), not {type(value).__name__} {value!r}")
-    if not math.isfinite(value):
-        raise ValueError(f"{what} is a finite number, not {value!r}")
-    return int(value) if isinstance(value, int) else float(value)
+    plain = int.__int__(value) if isinstance(value, int) else float.__float__(value)
+    if not math.isfinite(plain):
+        raise ValueError(f"{what} is a finite number, not {plain!r}")
+    return plain
 
 
 def param(name: str, default: int | float, *, min: int | float | None = None, max: int | float | None = None,
           step: int | float | None = None, unit: str | None = None, **unknown: Any) -> int | float:
     """Declare a parameter of this script's models: ``WALL = model.param("wall", 2.0, min=1, max=5)``.
 
-    Returns ``default`` unchanged, the plain number the script goes on with. An ``int`` default declares an
-    integer parameter, a ``float`` default a float one; ``min`` and ``max`` bound the values it may be
-    given, ``step`` is how far a control moves it, ``unit`` (``"mm"`` or ``"deg"``) what it is shown in.
+    Returns ``default`` as the plain number the script goes on with, in a plain run as in a build: itself, or
+    the plain number a subclass of ``int`` or ``float`` holds. An ``int`` default declares an integer
+    parameter, a ``float`` default a float one; ``min`` and ``max`` bound the values it may be given,
+    ``step`` is how far a control moves it, ``unit`` (``"mm"`` or ``"deg"``) what it is shown in.
     ``name`` is a lower-case identifier, one declaration per name in a run. A parameter is declared at a
     module's top level: a body can be replayed without running, and a declaration inside one would be
     lost. A build records each declaration in the model's document, where the CAD Viewer lists them;
@@ -168,7 +187,7 @@ def param(name: str, default: int | float, *, min: int | float | None = None, ma
     if held is not None:
         # A preview's load (``recording``'s ``values``): the value asked for in place of the default.
         return held.declare(frame, name, value, kind, low, high, stride, unit)
-    return default
+    return default if _TRACED_DEFAULTS.get() else value
 
 
 def _range(low: Any, high: Any) -> str:
