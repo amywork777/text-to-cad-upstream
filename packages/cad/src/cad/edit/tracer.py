@@ -1326,6 +1326,8 @@ def _feature_input(kind, step, name, value, units, nth=1):
     steps of this operation the step is."""
     if kind == "Hole" and step["op"] == "Cone" and name != "top_radius":
         return None  # the cone's foot is the hole's, and its height is worked out from its angle
+    if kind == "Hole" and step["op"] == "Cone" and float(dict(step["args"]).get("bottom_radius", 1)) == 0:
+        return None  # a drill's point, as wide as its hole
     item = _input(name, value, units, step["op"])
     if item is None:
         return None

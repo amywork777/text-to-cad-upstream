@@ -1202,6 +1202,15 @@ def plan(spec: dict, *, steps: list[dict], shape, level: int, units: str, litera
             tool = (f"({tool} + {names('Cone')}({same('diameter', diameter, writer.length(diameter, '/2'))}, "
                     f"{same('csk_diameter', sink, writer.length(sink, '/2'))}, {writer.length(height)}, {under}))")
             shown += [("Countersink diameter", sink, units_word), ("Countersink angle", angle, "deg")]
+        elif kind == "drilled" and depth is not None:
+            angle = _value(inputs, "tip_angle", "Drill point angle", parse)
+            if not 0 < angle < 180:
+                raise CommandError("A drill point's angle is between 0 and 180 degrees.")
+            # The cone a drill leaves past the hole's full depth. Not `Pos`, which is the hole's own place.
+            height = diameter / 2 / math.tan(math.radians(angle) / 2)
+            tool = (f"({tool} + {names('Cone')}(0, {same('diameter', diameter, writer.length(diameter, '/2'))}, "
+                    f"{writer.length(height)}, {under}).translate((0, 0, -{_term(depth_code)})))")
+            shown += [("Drill point angle", angle, "deg")]
         placed_tool = f"{names('Plane')}({face}) * {tool}"
         code = f"{var} -= {moved}({placed_tool})" if moved else f"{var} -= {placed_tool}"
         if len(places) > 1:
@@ -2223,8 +2232,11 @@ def _read_feature(statement: ast.stmt, text: str, numbers: dict, units: str) -> 
             elif cone is not None and None not in (number(("Cone", "top_radius")), number(("Cone", "bottom_radius")), number(("Cone", "height"))):
                 top, bottom, rise = number(("Cone", "top_radius")), number(("Cone", "bottom_radius")), number(("Cone", "height"))
                 angle = 2 * math.degrees(math.atan2(top - bottom, rise))
-                values.update(type="countersink", csk_diameter=size(2 * top), csk_angle=_number(round(angle, 2), False))
-                held("csk_diameter", cone.args[1], typed(2 * top))
+                if bottom == 0:
+                    values.update(type="drilled", tip_angle=_number(round(angle, 2), False))
+                else:
+                    values.update(type="countersink", csk_diameter=size(2 * top), csk_angle=_number(round(angle, 2), False))
+                    held("csk_diameter", cone.args[1], typed(2 * top))
             moved = next((node for node in calls if _call_name(node) == "Pos"), None)
             for index, axis in enumerate(("x", "y", "z")):
                 given = (places[0].elts if places else moved.args if moved is not None else [])
