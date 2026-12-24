@@ -372,6 +372,17 @@ class BlockCommands(Commands):
         self.assertEqual({key: feature["edit"]["values"][key] for key in ("type", "csk_diameter", "csk_angle")},
                          {"type": "countersink", "csk_diameter": "4", "csk_angle": "90"})
 
+    def test_a_drilled_hole_ends_in_its_point(self):
+        root, file, state = self.open(BLOCK, "block.step")
+        reply = self.command(file, state, "hole", BLOCK_TOP, {"diameter": "2", "depth": "3", "type": "drilled", "tip_angle": "90"})
+        self.assertTrue(reply["ok"], reply.get("error"))
+        self.assertIn("+ Cone(0, 2/2, 1, align=(Align.CENTER, Align.CENTER, Align.MAX)).translate((0, 0, -3)))",
+                      (root / "block.py").read_text(encoding="utf-8"))
+        self.assertEqual([(each["label"], each["display"]) for each in reply["rows"][-1]["inputs"]], [("Diameter", "2"), ("Depth", "3")])
+        feature = next(feature for feature in reply["features"] if feature["kind"] == "Hole")
+        self.assertEqual({key: feature["edit"]["values"][key] for key in ("type", "diameter", "depth", "tip_angle")},
+                         {"type": "drilled", "diameter": "2", "depth": "3", "tip_angle": "90"})
+
     def test_a_shell_opens_the_selected_face(self):
         root, file, state = self.open(BLOCK, "block.step")
         reply = self.command(file, state, "shell", BLOCK_TOP, {"thickness": "1"})
