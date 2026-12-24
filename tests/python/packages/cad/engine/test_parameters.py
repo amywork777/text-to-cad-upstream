@@ -103,6 +103,36 @@ class DeclaringTest(unittest.TestCase):
             exec("from cad import model\nmodel.param('holes', 6, max=True)\n", {})
 
 
+    def test_traced_defaults_are_opt_in_scoped_and_still_validated(self) -> None:
+        class Traced(float):
+            pass
+
+        default = Traced(2.5)
+        namespace = {"default": default}
+        code = "from cad import model\nWALL = model.param('wall', default, min=0)\n"
+        with parameters._traced_defaults():
+            exec(code, namespace)
+            self.assertIs(namespace["WALL"], default)
+            with parameters._traced_defaults():
+                exec(code, namespace)
+                self.assertIs(namespace["WALL"], default)
+            exec(code, namespace)
+            self.assertIs(namespace["WALL"], default)
+            with self.assertRaises(ValueError):
+                exec(code, {"default": Traced(float("nan"))})
+            with parameters.recording():
+                exec(code, namespace)
+                self.assertIs(type(namespace["WALL"]), float)
+        exec(code, namespace)
+        self.assertIs(type(namespace["WALL"]), float)
+
+        with self.assertRaises(RuntimeError):
+            with parameters._traced_defaults():
+                raise RuntimeError("failed load")
+        exec(code, namespace)
+        self.assertIs(type(namespace["WALL"]), float)
+
+
 class RecordingTest(unittest.TestCase):
     def setUp(self) -> None:
         self.folder = Path(tempfile.mkdtemp(prefix="parameters-")).resolve()

@@ -42,7 +42,8 @@ https://github.com/earthtojake/text-to-cad
 A project written for an earlier version may need changes; the migration guides say what:
 https://github.com/earthtojake/text-to-cad/tree/main/docs/migrations
 
-`gsl` has no Windows build: there, make the part with the cad skill in build123d, and tell the person an implicit model needs macOS or Linux.
+`gsl` has no Windows build: there, make the part with the cad skill in build123d, and tell the person
+an implicit model needs macOS or Linux.
 
 ## Write a model
 

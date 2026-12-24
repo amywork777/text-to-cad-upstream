@@ -12,7 +12,7 @@ type from some input; many integrations may produce one type, each stating which
 content it provides. The **operations** are a closed set (``OPERATIONS``): ``export`` and ``snapshot``,
 shared by every type that has them, ``inspect`` where a type has it, and the rest named for what they do --
 ``dfm`` a 3D type's manufacturing check, ``interference`` a B-rep type's check that no two parts share volume,
-``solve`` a B-rep type's stress study, ``plan`` its toolpaths and G-code, ``ranges`` a mechanism's joint stops found from its geometry,
+``solve`` a B-rep type's stress study, ``plan`` a B-rep type's toolpaths and G-code, ``ranges`` a mechanism's joint stops found from its geometry,
 ``drc`` a board's design rule check, ``erc`` a schematic's electrical rules check, ``validate`` a robot
 description's conformance check, and ``skill`` and ``eval`` a GSL model's language reference and field queries,
 its tool's own command lines passed on as they are (``Operation.command``).

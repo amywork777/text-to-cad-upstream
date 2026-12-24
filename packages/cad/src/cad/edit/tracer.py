@@ -312,7 +312,11 @@ class _ProjectLoader(importlib.abc.Loader):
         tree = ast.fix_missing_locations(numbers.visit(tree))
         module.__dict__["__studio_number__"] = studio_number
         module.__file__ = self.path
-        exec(compile(tree, self.path, "exec"), module.__dict__)
+        # Parameter declarations validate plain numbers, but this load must retain their expressions.
+        from cad.engine import parameters
+
+        with parameters._traced_defaults():
+            exec(compile(tree, self.path, "exec"), module.__dict__)
 
 
 class _ProjectFinder(importlib.abc.MetaPathFinder):

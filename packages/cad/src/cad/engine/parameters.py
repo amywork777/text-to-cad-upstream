@@ -50,6 +50,7 @@ import os
 import re
 import sys
 import tokenize
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Callable, Iterator
 
@@ -109,6 +110,21 @@ class Declared:
 
 
 # --- declaring ------------------------------------------------------------------------------------
+
+
+# Edit mode opts in only while loading a traced script. Normal runs and recorded builds still return
+# plain numbers; the engine need not know the editor's numeric wrapper or import the editor.
+_TRACED_DEFAULTS: ContextVar[bool] = ContextVar("cad_parameter_traced_defaults", default=False)
+
+
+@contextlib.contextmanager
+def _traced_defaults() -> Iterator[None]:
+    """Keep validated defaults' expression wrappers during an editor's load, scoped to that load."""
+    token = _TRACED_DEFAULTS.set(True)
+    try:
+        yield
+    finally:
+        _TRACED_DEFAULTS.reset(token)
 
 
 def _number(value: Any, what: str) -> int | float:
@@ -171,7 +187,7 @@ def param(name: str, default: int | float, *, min: int | float | None = None, ma
     if held is not None:
         # A preview's load (``recording``'s ``values``): the value asked for in place of the default.
         return held.declare(frame, name, value, kind, low, high, stride, unit)
-    return value
+    return default if _TRACED_DEFAULTS.get() else value
 
 
 def _range(low: Any, high: Any) -> str:
