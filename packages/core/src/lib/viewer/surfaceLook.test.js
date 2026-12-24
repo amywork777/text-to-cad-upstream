@@ -281,3 +281,19 @@ test("an emitting authored finish restores its own glow after X-ray without chan
   assert.deepEqual([neutral.emissive.getHexString(), neutral.emissiveIntensity], ["000000", 1]);
   surface.dispose(); lamp.geometry.dispose(); plate.geometry.dispose(); emitting.dispose(); neutral.dispose();
 });
+
+test("a mesh whose view colours it after it loaded wears those colours in every look but a fill", () => {
+  const { root, a, b, texture } = scene();
+  const look = createSurfaceLook(THREE, root);
+  const inspect = { materialSettings: INSPECT, authored: false, surface: { style: "shaded", opacity: 1 } };
+  look.apply(inspect);
+  a.userData.cadVertexColors = true;
+  for (const style of ["shaded", "flat"]) {
+    look.apply({ ...inspect, surface: { style, opacity: 1 } });
+    assert.deepEqual([a.material.map, a.material.vertexColors], [null, true]);
+    assert.deepEqual([b.material.map, b.material.vertexColors], [texture, false], "its neighbour keeps its map");
+  }
+  look.apply({ ...inspect, materialSettings: { ...INSPECT, overrideSourceColors: true } });
+  assert.deepEqual([a.material.map, a.material.vertexColors], [null, false], "one colour for all is one colour for all");
+  look.dispose();
+});

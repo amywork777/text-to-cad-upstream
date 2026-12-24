@@ -6,6 +6,7 @@ import { buildGlbDocumentFromBuffer } from '@cad/core/lib/render/glbMeshData.js'
 import { createGlbScene } from '@cad/core/lib/render/glbScene.js';
 import { carriesFeaResult } from '../../../dist/renderers/glb/fea/generator.js';
 import { readFeaResult, recolorByField } from '../../../dist/renderers/glb/feaResult.js';
+import { createSurfaceLook } from '@cad/core/lib/viewer/surfaceLook.js';
 
 /*
  * A real result, written by `cad step solve --out` (0.11's CalculiX solve), not by hand: `cantilever.result.glb`, a
@@ -76,10 +77,21 @@ it('recolours a real result coloured by its ramp texture: vertex colours from th
   expect([mesh.material.map, mesh.material.vertexColors]).toEqual([null, true]);
   // The ramp runs blue to red: the most stressed vertex is drawn red, the least blue.
   const values = mesh.geometry.getAttribute('_von_mises').array as Float32Array;
-  const at = (index: number) => Array.from((color.array as Uint8Array).slice(index * 4, index * 4 + 3));
+  const at = (index: number) => Array.from((color.array as Uint16Array).slice(index * 4, index * 4 + 3));
   const peak = values.indexOf(Math.max(...values)), least = values.indexOf(Math.min(...values));
   expect(at(peak)[0]).toBeGreaterThan(at(peak)[2]);
   expect(at(least)[2]).toBeGreaterThan(at(least)[0]);
+  // The ramp's own colour, once its linear light is shown as sRGB.
+  const [red, green, blue] = at(peak).map((value) => value / 65535);
+  expect(new THREE.Color(red, green, blue).getHex()).toBe(new THREE.Color().setRGB(...(result.ramp.at(-1)![1] as [number, number, number]), THREE.SRGBColorSpace).getHex());
+  // The look the viewer puts on next keeps these colours, whichever it is.
+  const look = createSurfaceLook(THREE, root);
+  recolorByField(mesh, result.fields[1], result.ramp);
+  for (const style of ['shaded', 'flat', 'shaded']) {
+    look.apply({ materialSettings: {}, authored: false, surface: { style, opacity: 1 } });
+    expect([mesh.material.map, mesh.material.vertexColors]).toEqual([null, true]);
+  }
+  look.dispose();
   scene.dispose();
 });
 

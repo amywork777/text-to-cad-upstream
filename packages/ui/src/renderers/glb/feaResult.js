@@ -316,12 +316,21 @@ export function readFeaResult(root) {
 /** A material the writer coloured by its ramp's texture: one material, its colour map set. */
 const rampTextured = (material) => Boolean(material && !Array.isArray(material) && material.map);
 
+/** Each sRGB byte as the linear light a vertex colour holds, in 16 bits: 8 would band the ramp's dark end. */
+const LINEAR = Uint16Array.from({ length: 256 }, (_, byte) => {
+  const c = byte / 255;
+  return Math.round(65535 * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+});
+
 /**
  * The vertex colours a result coloured by its ramp's texture is drawn in from here on: a texture read at one ramp
  * coordinate per vertex cannot tint a chosen face, so its material's texture gives way to colours the view writes.
+ * The texture was sRGB, so these are its colours in linear light, and the mesh says every look is to wear them
+ * (`surfaceLook.js`).
  */
 function ownColours(mesh) {
-  const color = new BufferAttribute(new Uint8Array(mesh.geometry.getAttribute("position").count * 4), 4, true);
+  const color = new BufferAttribute(new Uint16Array(mesh.geometry.getAttribute("position").count * 4), 4, true);
+  mesh.userData.cadVertexColors = true;
   mesh.geometry.setAttribute("color", color);
   mesh.material.map = null;
   mesh.material.vertexColors = true;
@@ -411,6 +420,7 @@ export function recolorByField(mesh, field, ramp, highlight = null, parts = null
   const span = (field.max - field.min) * rangeScale;
   const stride = color.itemSize;
   const bytes = color.array;
+  const linear = mesh.userData.cadVertexColors === true;
   for (let i = 0; i < values.length; i += 1) {
     const t = span > 0 ? clamp((values[i] * valueScale - low) / span, 0, 1) : 0;
     const entry = Math.round(t * 255) * 3;
@@ -419,9 +429,10 @@ export function recolorByField(mesh, field, ramp, highlight = null, parts = null
     const blend = tint ? HIGHLIGHT_BLEND : lightParts !== null && lightParts.has(Math.round(partOf[i])) ? SOFT_BLEND : 0;
     for (let k = 0; k < 3; k += 1) {
       const own = table[entry + k];
-      bytes[base + k] = blend ? Math.round(own + (HIGHLIGHT[k] - own) * blend) : own;
+      const drawn = blend ? Math.round(own + (HIGHLIGHT[k] - own) * blend) : own;
+      bytes[base + k] = linear ? LINEAR[drawn] : drawn;
     }
-    if (stride > 3) bytes[base + 3] = 255;
+    if (stride > 3) bytes[base + 3] = linear ? 65535 : 255;
   }
   color.needsUpdate = true;
   kept.field = key;
