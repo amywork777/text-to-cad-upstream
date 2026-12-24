@@ -680,6 +680,18 @@ class TypedValues(unittest.TestCase):
 # A model-first part, as the agent writes one on the CAD library: build123d by its module, a bare @model,
 # no file written. A rig composes it as the engine composes a child: `plate().shape`.
 MODELS = {
+    "pair.py": """
+        from build123d import Box, Cylinder
+        from cad import model
+
+        @model
+        def slab():
+            return Box(20, 10, 4)
+
+        @model
+        def pin():
+            return Cylinder(2, 8)
+    """,
     "plate.py": """
         import build123d as bd
         from cad import model
@@ -830,6 +842,24 @@ class ModelsOfTheEngine(unittest.TestCase):
         ident = model_id(self.root / "plate.py", "plate")
         self.assertEqual((state["document"], edit.document_of(self.root / "plate.py")), (ident, ident))
         self.assertEqual([feature["kind"] for feature in state["features"]], ["Boss-Extrude", "Hole"])
+
+    def test_each_model_of_a_script_is_read_and_changed_as_itself(self):
+        from cad.engine import api
+        from cad.engine.ids import model_id
+
+        script = self.root / "pair.py"
+        self.assertTrue(api.build_script(script).ok)
+        first, second = (model_id(script, name) for name in ("slab", "pin"))
+        self.assertEqual(self.service.editable(second)["document"], second)
+        slab, pin = self.service.state(first), self.service.state(second)
+        self.assertEqual([(each["document"], each["model"], [row["kind"] for row in each["rows"]]) for each in (slab, pin)],
+                         [(first, "slab", ["Box"]), (second, "pin", ["Cylinder"])])
+        # The first is what the script's own path names, whichever was read last.
+        self.assertEqual(self.service.state(str(script))["document"], first)
+        height = next(at for at, each in enumerate(pin["rows"][0]["inputs"]) if each["display"] == "8")
+        changed = self.service.change({"file": second, "input": {"row": pin["rows"][0]["key"], "index": height}, "text": "9", "files": pin["files"], "rebuild": False})
+        self.assertTrue(changed["ok"], changed.get("error"))
+        self.assertEqual((changed["document"], "Cylinder(2, 9)" in script.read_text(encoding="utf-8")), (second, True))
 
     def test_an_assembly_of_child_models_reads_each_as_a_component(self):
         state = self.service.state(str(self.root / "rig.py"))

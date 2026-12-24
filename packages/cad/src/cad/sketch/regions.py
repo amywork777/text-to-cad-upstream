@@ -15,7 +15,7 @@ from collections import defaultdict
 from .fillets import fillet_arcs
 from .sketch import PLANE_NAMES, Arc, Circle, Line, Point, SketchError, Spline
 
-__all__ = ["faces", "loops", "path", "plane_of"]
+__all__ = ["faces", "loops", "path", "plane_of", "region"]
 
 ARC_SAMPLES = 24
 CIRCLE_SAMPLES = 64
@@ -306,4 +306,70 @@ def faces(sketch) -> list:
         made.append(face)
     made = B.ShapeList(made)
     made._cadgen_sketch = sketch
+    return made
+
+
+def _pieces(sketch) -> list:
+    """Every area the sketch's curves enclose, also where they cross, each with the curves its outside runs along."""
+    import build123d as B
+
+    plane = plane_of(sketch)
+    unit = sketch.unit
+    edges = [(curve, _edges(_Loop([(curve, True)]), plane, clockwise=_Loop([(curve, True)]).area < 0, unit=unit)[0]) for curve in _drawn(sketch)]
+    if not edges:
+        raise SketchError(f"{sketch.name} has no closed profile to make a face of.")
+    corners = [plane.to_local_coords(B.Vector(*corner)) for _, edge in edges
+               for corner in (edge.bounding_box().min, edge.bounding_box().max)]
+    reach = 4 * max(1.0, *(math.hypot(corner.X, corner.Y) for corner in corners))
+    # A sheet well past the sketch, cut along its curves: what still reaches the sheet's rim is outside them all.
+    sheet = plane * B.Rectangle(2 * reach, 2 * reach)
+    rim = sheet.edges()
+    found = []
+    for face in _cut(sheet.face(), [edge for _, edge in edges]):
+        outside = face.outer_wire().edges()
+        middles = [edge.position_at(0.5) for edge in outside]
+        if any(edge.distance_to(middle) < 1e-6 * reach for middle in middles for edge in rim):
+            continue
+        along = {curve.name for middle in middles for curve, edge in edges if edge.distance_to(middle) < 1e-6 * reach}
+        found.append((-face if face.normal_at().dot(plane.z_dir) < 0 else face, along))
+    return found
+
+
+def _cut(sheet, edges) -> list:
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Splitter
+    from OCP.collections import List_TopoDS_Shape
+    import build123d as B
+
+    splitter = BRepAlgoAPI_Splitter()
+    whole, tools = List_TopoDS_Shape(), List_TopoDS_Shape()
+    whole.Append(sheet.wrapped)
+    for edge in edges:
+        tools.Append(edge.wrapped)
+    splitter.SetArguments(whole)
+    splitter.SetTools(tools)
+    splitter.Build()
+    return list(B.Shape.cast(splitter.Shape()).faces())
+
+
+def region(sketch, curves, near=None):
+    """The one area whose outside runs along exactly these curves (`Sketch.region`)."""
+    known = {curve.name for curve in sketch.curves}
+    names = {curve if isinstance(curve, str) else curve.name for curve in curves}
+    if not names or not names <= known:
+        raise SketchError(f"{sketch.name}: a region is named by the curves of its sketch around it.")
+    # A fillet's arc has no name of its own to give.
+    matching = [face for face, along in _pieces(sketch) if along & known == names]
+    if near is not None:
+        import build123d as B
+
+        at = plane_of(sketch).from_local_coords((near[0] * sketch.unit, near[1] * sketch.unit))
+        matching = [face for face in matching if face.distance_to(B.Vertex(at)) < 1e-7]
+    if len(matching) != 1:
+        where = f" at {tuple(near)}" if near is not None else ""
+        raise SketchError(f"{sketch.name} has {'no region' if not matching else f'{len(matching)} regions'} inside {', '.join(sorted(names))}{where}."
+                          + (" Say which with near=(x, y), a point in it." if matching else ""))
+    made = matching[0]
+    made._cadgen_sketch = sketch
+    # What was asked for, for an editor to pick the same region.
+    made._cadgen_region = {"curves": [curve.name for curve in sketch.curves if curve.name in names], "near": list(near) if near is not None else None}
     return made

@@ -94,16 +94,22 @@ def model_of(text: str) -> tuple[str, str | None] | None:
     """The part's model as its script declares it, read without running it: the first function a
     decorator of the engine's marks, and the explicit ``name=`` it gives (None: the script's and the
     function's). None for a script that declares none."""
+    return next(iter(_models_of(text)), None)
+
+
+def _models_of(text: str) -> list[tuple[str, str | None]]:
+    """Every model a script declares, as ``model_of`` reads the first."""
     try:
         tree = ast.parse(text)
     except SyntaxError:
-        return None
+        return []
+    found = []
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             marks = [_decorated(each) for each in node.decorator_list]
             if any(kind for kind, _ in marks):
-                return node.name, next((named for _, named in marks if named), None)
-    return None
+                found.append((node.name, next((named for _, named in marks if named), None)))
+    return found
 
 
 def document_of(script: Path) -> str | None:
@@ -122,6 +128,36 @@ def document_of(script: Path) -> str | None:
         return model_id(script, found[0], found[1])
     except (TypeError, ValueError):
         return None
+
+
+def _document_id(file_ref: str) -> str | None:
+    """The document's id a viewer file is named by, where it is named by one."""
+    from cad.engine.ids import is_id
+
+    text = str(file_ref).split("#", 1)[0].strip()
+    return text if is_id(text) else None
+
+
+def _named(file_ref: str) -> dict:
+    """What tells the tracer which of a script's models a viewer file is."""
+    document = _document_id(file_ref)
+    return {"document": document} if document else {}
+
+
+def document_named(file_ref: str, script: Path) -> str | None:
+    """The document of ``script`` a viewer file names: a later model of a script that declares
+    several, by its own id; else the first's (``document_of``)."""
+    from cad.engine.ids import model_id
+
+    wanted = _document_id(file_ref)
+    if wanted is not None:
+        try:
+            declared = _models_of(Path(script).read_text(encoding="utf-8"))
+            if any(model_id(script, function, name) == wanted for function, name in declared):
+                return wanted
+        except (OSError, UnicodeDecodeError, TypeError, ValueError):
+            pass
+    return document_of(script)
 
 
 def _model_home(ident: str) -> Path | None:
@@ -639,7 +675,7 @@ class EditService:
         # from, for a read that finds those files as they were to say who made them as it is now: a
         # turn's checkpoint made since, say. A page that read another version (the script put back
         # since) is not told by this one's keys.
-        self._read: dict[str, tuple[tuple, list[dict]]] = {}
+        self._read: dict[tuple[str, str | None], tuple[tuple, list[dict]]] = {}
 
     def building(self) -> dict:
         return self._builds.snapshot() if self._builds else {"scripts": [], "documents": [], "done": 0, "error": None}
@@ -658,7 +694,7 @@ class EditService:
         and the part made of it before is named (``part``)."""
         script = script_for(file_ref)
         if script is not None:
-            document = document_of(script)
+            document = document_named(file_ref, script)
             return {"ok": True, "editable": True, "document": document, **self._built(script, document)}
         source = imported_step(file_ref)
         if source is None:
@@ -724,13 +760,13 @@ def {function}():
         root = project_root(script)
         if isinstance(files, dict) and files and all(_hash_inside(root, rel) == digest for rel, digest in files.items()):
             # The part reads as it did, but who made its features may have moved on: a turn ended.
-            kept = self._read.get(str(script))
+            kept = self._read.get((str(script), _document_id(file_ref)))
             read = kept[1] if kept is not None and kept[0] == _files_key(files) else None
             return {"ok": True, "unchanged": True, "building": self.building(),
                     **({"authors": authors.feature_authors(root, read)} if read is not None else {})}
         reply = self._tracer.ask({"script": str(script), "root": str(root), "mesh": False, **_project_units(root),
-                                  **({"bar": bar} if bar else {})})
-        self._keep_read(script, reply)
+                                  **_named(file_ref), **({"bar": bar} if bar else {})})
+        self._keep_read(script, _document_id(file_ref), reply)
         drawing = _drawing_of(root, _drawn(file_ref, script)) if reply.get("ok") else None
         return {**reply, "root": str(root), "building": self.building(), **({"drawing": drawing} if drawing else {})}
 
@@ -747,7 +783,7 @@ def {function}():
             return {"ok": False, "error": "This model has no part script to change."}
         root = project_root(script)
         if payload.get("build") is True and not any(key in payload for key in _CHANGE_KEYS):
-            return {"ok": True, "document": document_of(script), "root": str(root),
+            return {"ok": True, "document": document_named(payload["file"], script), "root": str(root),
                     "building": self.rebuild(root, _relative(root, script))}
         if isinstance(payload.get("drawing"), dict):
             return {**self.drawing(root, script, _drawn(payload["file"], script), payload["drawing"]), "root": str(root), "building": self.building()}
@@ -755,19 +791,19 @@ def {function}():
         if payload.get("rebuild") is False:
             request["native_validate"] = True
         reply = self._tracer.ask({**request, "script": str(script), "root": str(root), "op": "edit", "mesh": False,
-                                  **_project_units(root)})
+                                  **_project_units(root), **_named(payload["file"])})
         made = reply.get("change") if reply.get("ok") else None
         if isinstance(made, dict):
             self._note(root, request, made, reply)
-        self._keep_read(script, reply)
+        self._keep_read(script, _document_id(payload["file"]), reply)
         if isinstance(made, dict) and made.get("build", True) and payload.get("rebuild") is not False and self._builds is not None:
             self._builds.start(dependents(root, made["file"]))
         return {**reply, "root": str(root), "building": self.building()}
 
-    def _keep_read(self, script: Path, reply: dict) -> None:
+    def _keep_read(self, script: Path, document: str | None, reply: dict) -> None:
         read = _judged(reply)
         if read is not None:
-            self._read[str(script)] = (_files_key(reply.get("files")), read)
+            self._read[(str(script), document)] = (_files_key(reply.get("files")), read)
 
     @staticmethod
     def _note(root: Path, request: dict, made: dict, reply: dict) -> None:
@@ -851,7 +887,7 @@ def {function}():
                                                 "stale": True}}
         made = payload.get("made_by") if isinstance(payload.get("made_by"), dict) else _made_by(file_ref, face)
         return self._tracer.ask({"script": str(script), "root": str(root), "op": "face", "face": face, "made_by": made,
-                                 "mesh": False, **_project_units(root)})
+                                 "mesh": False, **_project_units(root), **_named(file_ref)})
 
     def close(self) -> None:
         """The tracer and the build running ended: what closes the engine's server closes them."""

@@ -885,6 +885,16 @@ class Sketch:
             raise SketchError(f"{self.name} has {len(made)} separate regions; use faces() and pick one.")
         return made[0]
 
+    def region(self, *curves, near=None):
+        """One closed region of the sketch as a build123d Face on its plane: the one whose outside runs
+        along exactly these curves (or their names), whole or in part where others cross them, as
+        SolidWorks' Selected Contours takes. ``near``: a point in it (x, y), for curves that enclose
+        more than one, as two circles that overlap do."""
+        from .regions import region
+
+        self.solve()
+        return region(self, curves, near)
+
     def path(self):
         """The sketch's curves, construction aside, joined end to end into one chain as a
         build123d Wire in the part: what a sweep runs its profile along, as SolidWorks' Sweep takes

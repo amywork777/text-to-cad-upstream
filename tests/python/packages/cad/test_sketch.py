@@ -8,7 +8,7 @@ import unittest
 
 import build123d as B
 
-from cad.sketch import Sketch, SketchError
+from cad.sketch import Sketch, SketchError, plane_on
 
 
 def plate(length=70.0, width=25.0, hole=8.0):
@@ -196,6 +196,34 @@ class Faces(unittest.TestCase):
         with self.assertRaises(SketchError) as raised:
             s.face()
         self.assertIn("is open at", str(raised.exception))
+
+    def test_a_region_is_named_by_the_curves_around_it_also_where_they_cross(self):
+        s = Sketch("Areas")
+        first, second = s.rectangle((0, 0), (10, 10)), s.rectangle((5, 5), (20, 20))
+        bottom, right, top, left = first
+        self.assertAlmostEqual(s.region(*first, second[0], second[3]).area, 75)
+        self.assertAlmostEqual(s.region(right, top, second[0], second[3]).area, 25)
+        self.assertAlmostEqual(s.region(right.name, top.name, second[0].name, second[3].name).area, 25)
+        with self.assertRaisesRegex(SketchError, "no region"):
+            s.region(bottom, top)
+        lens = Sketch("Lens")
+        a, b = lens.circle((0, 0), 5), lens.circle((6, 0), 5)
+        with self.assertRaisesRegex(SketchError, "3 regions"):
+            lens.region(a, b)
+        self.assertLess(lens.region(a, b, near=(3, 0)).area, lens.region(a, b, near=(-3, 0)).area)
+
+    def test_a_plane_on_a_face_stays_on_it_when_the_body_grows(self):
+        import build123d as B
+
+        for height in (4, 9):
+            plate = B.Box(20, 20, height, align=B.Align.MIN)
+            self.assertAlmostEqual(plane_on(plate, at=(5, 5, 4), origin=(0, 0, 4)).origin.Z, height)
+        stacked = plate + B.Pos(0, 0, 20) * B.Box(20, 20, 2, align=B.Align.MIN)
+        with self.assertRaisesRegex(SketchError, "2 faces"):
+            plane_on(stacked, at=(5, 5, 4))
+        self.assertAlmostEqual(plane_on(stacked, at=(5, 5, 4), level=1).origin.Z, 22)
+        with self.assertRaisesRegex(SketchError, "gone"):
+            plane_on(plate, at=(50, 5, 4))
 
     def test_construction_geometry_is_no_part_of_the_profile(self):
         s = Sketch()

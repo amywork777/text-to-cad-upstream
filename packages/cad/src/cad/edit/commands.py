@@ -839,6 +839,20 @@ def _value(inputs: dict, key: str, label: str, parse, *, positive: bool = True, 
     return value
 
 
+def _across(inputs, parse):
+    """A place on a curved face, by how far across it each way from 0 to 1; None where none is given."""
+    if not all(str(inputs.get(key, "")).strip() for key in ("u", "v")):
+        return None
+    given = tuple(_value(inputs, key, key.upper(), parse, positive=False) for key in ("u", "v"))
+    if not all(0 <= each <= 1 for each in given):
+        raise CommandError("A place across a face is between 0 and 1 each way.")
+    return given
+
+
+def _digits(value):
+    return repr(round(float(value), 9))
+
+
 def _tool(body: Body, var: str, feature: dict | None, bar: int | None = None):
     """What Mirror and Pattern copy: the tool a feature cuts or adds (``lid -= <tool>``), named
     so it can be used again, or the body itself (``var``). Returns (tool, operator, edits)."""
@@ -1136,13 +1150,26 @@ def plan(spec: dict, *, steps: list[dict], shape, level: int, units: str, litera
             face = fixed.parts["face"]
         else:
             numbers, face = chosen("face", one=True)
-            if selections.topology["face"].describe(numbers[0])["type"] != "plane":
+            flat = selections.topology["face"].describe(numbers[0])["type"] == "plane"
+            # A curved face, a rounded edge say, takes one hole square to it, at the place `u` and `v`
+            # name: how far across the face each way, from 0 to 1.
+            across = None if flat else _across(inputs, parse)
+            if not flat and across is None:
                 raise CommandError("A hole goes in a flat face. Select a flat one.")
+            if across is not None:
+                if inputs.get("more") or any(str(inputs.get(axis.lower(), "")).strip() for axis in AXES):
+                    raise CommandError("A hole in a curved face is placed by where it is across the face alone.")
+                on_face = f"{face}.location_at({_digits(across[0])}, {_digits(across[1])})"
         diameter = _value(inputs, "diameter", "Diameter", parse)
         through = str(inputs.get("depth", "")).strip().lower() in ("", "through", "through all")
         depth = None if through else _value(inputs, "depth", "Depth", parse)
         depth_code = f"{var}.bounding_box().diagonal" if through else same("depth", depth, writer.length(depth))
-        plane = None if fixed else B.Plane(selections.topology["face"].item(numbers[0]))
+        picked = None if fixed else selections.topology["face"].item(numbers[0])
+        plane = None if fixed else B.Plane(picked) if across is None else B.Plane(picked.location_at(*across))
+        if not fixed and across is not None:
+            if picked.distance_to(plane.origin) > 1e-4 + 1e-6 * scale:
+                raise CommandError("The hole's center is off that face. Click the face where the hole goes.")
+            face = on_face
 
         def placed(given: dict) -> dict:
             """A hole's place on its face, its distance from the face's center along each axis."""

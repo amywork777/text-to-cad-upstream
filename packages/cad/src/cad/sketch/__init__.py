@@ -18,10 +18,11 @@ on it, and the closed loops become a face to extrude, revolve or cut::
     plate = extrude(s.face(), amount=THICKNESS)
 
 See ``sketch.py`` for every entity, relation and dimension, ``solver.py`` for how a sketch is
-solved and how defined it is, ``regions.py`` for how its loops become faces, and ``fillets.py``
-for where a sketch fillet's arc falls.
+solved and how defined it is, ``regions.py`` for how its loops become faces, ``fillets.py`` for
+where a sketch fillet's arc falls, and ``placement.py`` for a plane that stays on a body's face.
 """
 
+from .placement import plane_on
 from .sketch import Arc, Circle, Line, Point, Relation, Sketch, SketchError, Spline
 
-__all__ = ["Arc", "Circle", "Line", "Point", "Relation", "Sketch", "SketchError", "Spline"]
+__all__ = ["Arc", "Circle", "Line", "Point", "Relation", "Sketch", "SketchError", "Spline", "plane_on"]

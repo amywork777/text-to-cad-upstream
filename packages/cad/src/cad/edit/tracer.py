@@ -1591,6 +1591,12 @@ def _profile_sketches(step):
             if (drawn := getattr(profile, "_cadgen_sketch", None)) is not None]
 
 
+def _picked_regions(step, drawn):
+    """The regions of a sketch a feature names (`Sketch.region`), None where it takes the sketch's faces."""
+    picked = [getattr(profile, "_cadgen_region", None) for profile in _profile_of(step) if getattr(profile, "_cadgen_sketch", None) is drawn]
+    return picked if picked and all(picked) else None
+
+
 def _profile_sketch(step):
     """The representative sketch used in the feature's summary."""
     return next(iter(_profile_sketches(step)), None)
@@ -1657,14 +1663,17 @@ def _sketches(steps, rows):
     """Every constrained sketch the part made, with the history row of the feature that makes a
     solid of it (none for a sketch nothing uses yet)."""
     row_of = {index: row["key"] for row in rows for index in row["steps"]}
-    consumed = {}
+    consumed, users = {}, {}
     for step in steps:
         for drawn in _profile_sketches(step):
             consumed.setdefault(id(drawn), row_of.get(step["index"]))
+            users.setdefault(id(drawn), {}).setdefault(row_of.get(step["index"]), _picked_regions(step, drawn))
     found = []
     for (path, line), entry in SKETCHES.items():
         view = _sketch_view(entry["sketch"], path, line, entry["function"])
         view["consumed"] = consumed.get(id(entry["sketch"]))
+        # Every feature made of it, each with the regions it names (`Sketch.region`): None for the whole sketch.
+        view["users"] = [{"row": row, "regions": regions} for row, regions in users.get(id(entry["sketch"]), {}).items()]
         plane = entry["sketch"].plane
         view["plane"] = SKETCH_PLANES.get(_sketch_api.PLANE_NAMES.get(plane, plane), "Plane") if isinstance(plane, str) else "Plane"
         view["offset"] = float(entry["sketch"].offset or 0) or None
@@ -2192,7 +2201,11 @@ def trace(request):
             models = _engine_model.models_in(vars(module), Path(canonical(script)))
             if not models:
                 return {"ok": False, "error": f"{script.name} declares no model (@model)."}
-            model = models[0]
+            # The one the page has open, by its document's id; the first where none is named.
+            wanted = request.get("document")
+            model = next((each for each in models if each.id == wanted), models[0] if not wanted or len(models) == 1 else None)
+            if model is None:
+                return {"ok": False, "error": f"{script.name} no longer declares the part that is open. Open it again."}
             RECORDING = True
             try:
                 shape = model.function()
@@ -2270,6 +2283,7 @@ def trace(request):
     # The body and its making, for a command to act on (`commands.py`).
     _keep_version(str(script), shape, components)
     STATE[str(script)] = {"dimensions": {d["id"]: d for d in dimensions}, "rows": rows, "units": units,
+                          "document": model.id, "first": model is models[0],
                           "shape": shape, "steps": steps, "level": level, "components": [c["function"] for c in components],
                           # What a picked face is matched to (`face_feature`): the tree's features, an
                           # assembly's by its parts, and the geometric map of a part's faces.
@@ -2288,7 +2302,8 @@ def trace(request):
     return {
         "ok": True,
         "script": str(script),
-        "name": script.stem,
+        # The first of a script's models goes by the script's name, as its files do.
+        "name": script.stem if model is models[0] else model.name,
         # The part's document, by the id the engine holds it by (`Model.id`): what the viewer shows.
         "document": model.id,
         "model": model.name,
@@ -5039,8 +5054,21 @@ def face_feature(request):
     return {"ok": True, "faceFeature": answer}
 
 
+def _forget_other_model(request):
+    """A script's last trace dropped when it is of another of its models than ``request`` is about:
+    what is kept of a trace is kept by script, and a script may declare several."""
+    script = str(Path(request["script"]).resolve())
+    held = STATE.get(script)
+    wanted = request.get("document")
+    if held is not None and not (held["document"] == wanted if wanted else held["first"]):
+        del STATE[script]
+        if LAST.get("script") == script:
+            LAST.clear()
+
+
 def handle(request):
     try:
+        _forget_other_model(request)
         if request.get("op") == "face":
             return face_feature(request)
         quick = _bar_only(request)

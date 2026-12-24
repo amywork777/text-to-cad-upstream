@@ -180,6 +180,19 @@ def face(selector: str, center: tuple[float, float, float], area: float) -> dict
 
 
 # The block's top edges and top face, as the viewer reads them.
+ROUNDED = {
+    "rounded.py": """
+        from build123d import Axis, Box, fillet
+        from cad import model
+
+        @model
+        def rounded():
+            part = Box(20, 10, 4)
+            part = fillet(part.edges().group_by(Axis.Z)[-1].sort_by(Axis.X)[-1:], 1)
+            return part
+    """,
+}
+
 BLOCK_TOP_EDGES = [edge("e1", (0, -5, 2), 20), edge("e2", (0, 5, 2), 20), edge("e3", (-10, 0, 2), 10), edge("e4", (10, 0, 2), 10)]
 BLOCK_TOP = [face("f1", (0, 0, 2), 200)]
 
@@ -382,6 +395,28 @@ class BlockCommands(Commands):
         feature = next(feature for feature in reply["features"] if feature["kind"] == "Hole")
         self.assertEqual({key: feature["edit"]["values"][key] for key in ("type", "diameter", "depth", "tip_angle")},
                          {"type": "drilled", "diameter": "2", "depth": "3", "tip_angle": "90"})
+
+    def test_a_hole_goes_square_into_a_rounded_edge_where_it_is_placed(self):
+        import build123d as bd
+        from cad.edit.commands import Topology
+
+        root, file, state = self.open(ROUNDED, "rounded.step")
+        block = bd.Box(20, 10, 4)
+        topology = Topology(bd.fillet(block.edges().group_by(bd.Axis.Z)[-1].sort_by(bd.Axis.X)[-1:], 1), "face")
+        number = next(n for n in range(1, len(topology) + 1) if topology.describe(n)["type"] != "plane")
+        rounded = [{"selector": f"f{number}", **topology.describe(number)}]
+        with self.subTest("nowhere given"):
+            reply = self.command(file, state, "hole", rounded,
+                                 {"diameter": "1", "depth": "1"})
+            self.assertIn("flat face", reply["error"])
+        with self.subTest("the middle of the round"):
+            reply = self.command(file, state, "hole", rounded,
+                                 {"diameter": "2", "depth": "3", "u": "0.5", "v": "0.5"})
+            self.assertTrue(reply["ok"], reply.get("error"))
+            self.assertRegex((root / "rounded.py").read_text(encoding="utf-8"),
+                             r"part -= Plane\(.+\.location_at\(0\.5, 0\.5\)\) \* Cylinder\(2/2, 3, ")
+            feature = next(feature for feature in reply["features"] if feature["kind"] == "Hole")
+            self.assertEqual({key: feature["edit"]["values"][key] for key in ("diameter", "depth")}, {"diameter": "2", "depth": "3"})
 
     def test_a_shell_opens_the_selected_face(self):
         root, file, state = self.open(BLOCK, "block.step")

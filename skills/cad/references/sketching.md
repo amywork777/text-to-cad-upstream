@@ -124,6 +124,13 @@ if __name__ == "__main__":
   adds nothing) still solves, and `s.solve().redundant` names the extra one: remove it.
 - `s.face()` is the one closed region, holes cut out. `s.faces()` lists several regions. An open
   profile raises `SketchError` naming the point where it is open.
+- `s.region(a, b, c)` is Selected Contours: the one area whose outside runs along exactly those
+  curves, also where others cross them. Curves that enclose more than one area, as two circles that
+  overlap do, need a point in it: `s.region(left, right, near=(12, 0))`.
+- `plane_on(body, at=(x, y, z), normal=(0, 0, 1))` from `cad.sketch` is the plane of the body's flat
+  face at that place, found again each time the script runs: draw a sketch on it rather than at a
+  height written as a number, and it stays on the face when a size under it changes. `origin=` is
+  the sketch's origin, brought onto the face (its middle when left out).
 - `s.axis(line)` is one of the sketch's lines as a build123d `Axis` in the part, for a revolve:
   `bd.revolve(s.face(), axis=s.axis(centerline), revolution_arc=360)`. Draw the axis as construction
   geometry (`construction=True`) so it is not part of the profile.
