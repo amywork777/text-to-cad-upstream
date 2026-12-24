@@ -40,19 +40,30 @@ const PICK_PX = 6;
 const pickPx = pointerType => (pointerType === "touch" ? TOUCH_HIT_PX : PICK_PX);
 
 /** The picture's sheets for this revision of the file: read again when it is rewritten, kept on screen while it is. */
-function usePicture({ resources, entry, file, revision }) {
+function usePicture({ resources, entry, file, revision, onDrawn }) {
   const [state, setState] = useState({ picture: null, loading: true, updating: false, error: null });
+  const openRef = useRef(null);
+  useEffect(() => () => openRef.current?.close(), []);
+  // The picture before is let go of once this one is the one painted, never while it still is.
+  useEffect(() => {
+    if (openRef.current !== state.picture) openRef.current?.close();
+    openRef.current = state.picture;
+  }, [state.picture]);
   const url = entry?.url || "";
   useEffect(() => {
     if (!url || !resources) return undefined;
     const controller = new AbortController();
     setState(current => ({ ...current, loading: !current.picture, updating: Boolean(current.picture), error: null }));
     resources.readBytes(url, { signal: controller.signal })
-      .then(bytes => readSheets(bytes, file, { signal: controller.signal }))
-      .then(picture => { if (!controller.signal.aborted) setState({ picture, loading: false, updating: false, error: null }); })
+      .then(bytes => readSheets(bytes, file, { signal: controller.signal, onDrawn,
+        onError: error => { if (!controller.signal.aborted) setState(current => ({ ...current, error })); } }))
+      .then(picture => {
+        if (controller.signal.aborted) { picture.close(); return; }
+        setState({ picture, loading: false, updating: false, error: null });
+      })
       .catch(error => { if (!controller.signal.aborted) setState(current => ({ ...current, loading: false, updating: false, error })); });
     return () => controller.abort();
-  }, [resources, url, file, revision]);
+  }, [resources, url, file, revision, onDrawn]);
   return state;
 }
 
@@ -61,7 +72,9 @@ function PictureSurface({ view, data }) {
   const mobile = useViewerMobile();
   const workspace = useWorkspaceDocument({ view, data });
   const file = workspace.entry?.file || view.file.path;
-  const loaded = usePicture({ resources: workspace.client.resources, entry: workspace.entry, file, revision: workspace.resource.revision });
+  const paintRef = useRef(() => {});
+  const requestPaint = useCallback(() => paintRef.current(), []);
+  const loaded = usePicture({ resources: workspace.client.resources, entry: workspace.entry, file, revision: workspace.resource.revision, onDrawn: requestPaint });
   const picture = loaded.picture;
   const { onStateChange } = view;
   const colorScheme = view.appearance?.colorScheme === "dark" ? "dark" : "light";
@@ -92,8 +105,6 @@ function PictureSurface({ view, data }) {
   const pictureRef = useRef(picture);
   pictureRef.current = picture;
   const hoveredInkRef = useRef([]);
-  const paintRef = useRef(() => {});
-  const requestPaint = useCallback(() => paintRef.current(), []);
   // Nothing in a picture is picked by reference: Quick Edit carries the marks and the note.
   const selection = useSceneSelection({ scene: null, requestRender: requestPaint });
   const { references, chips } = useSceneReferences({ scene: null, selection, resource: workspace.resource });
@@ -103,6 +114,7 @@ function PictureSurface({ view, data }) {
     clearSurface(ctx, { width, height, pixelRatio, background });
     const shown = pictureRef.current;
     if (!shown || !transform) return;
+    shown.show(-transform.offsetY / transform.scale, (height - transform.offsetY) / transform.scale);
     paintSheets(ctx, shown, { transform, pixelRatio });
     const session = annotationRef.current;
     drawAnnotationMarks(ctx, session.items, { transform, pixelRatio, selected: session.selected, hovered: hoveredInkRef.current });
@@ -146,7 +158,12 @@ function PictureSurface({ view, data }) {
   useEffect(() => { requestPaint(); }, [annotation.items, annotation.selected, requestPaint]);
   useEffect(() => { handlers.hover(null, null); }, [toolMode, handlers]);
 
-  const capture = useCallback(() => flat.encode("picture"), [flat.encode]);
+  const capture = useCallback(async () => {
+    // The pages on screen, drawn and painted: not the blank paper of one still being drawn.
+    await pictureRef.current?.drawn();
+    flat.paintNow();
+    return flat.encode("picture");
+  }, [flat.encode, flat.paintNow]);
   // A library card's picture: the first sheet fitted whole, on no background.
   const thumbnail = useCallback(({ width, height }) => new Promise((resolve, reject) => {
     const shown = pictureRef.current;
