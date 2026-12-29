@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPromptContext, textPart } from "@cad/core/prompt";
 import { useViewerHost } from "../../../host/context.js";
+import { editSent } from "../versionPace.js";
 import {
   changeNote,
   changesSince,
@@ -103,6 +104,8 @@ export function useEditMode({ client, file, active, reading = true }) {
   // How many builds of the edit service's this view saw end, a change's or `builtModel`'s: each is a part Studio lists anew.
   const [builds, setBuilds] = useState(0);
   const buildRunning = useRef(false);
+  // The last batch of builds heard of (null before the first reply), to tell one that ended before its change was answered.
+  const buildBatch = useRef(null);
   // The profile an error is about, when the agent can redraw it as a sketch.
   const [redraw, setRedraw] = useState(null);
   // SolidWorks' Confirm Delete, open: the feature asked to go and its child features, which go with it on OK.
@@ -205,18 +208,23 @@ export function useEditMode({ client, file, active, reading = true }) {
     setImported(null);
     setModel(null);
     buildRunning.current = false;
+    buildBatch.current = null;
     probed.current = "";
     inflight.current = null;
     setStatus(supported && file ? "probing" : "none");
   }, [file, supported]);
 
   // A build the edit service runs, followed through the replies that say it: one seen running and then seen ended without an
-  // error is counted (`builds`).
+  // error is counted (`builds`), and so is one a change started that had ended when the change was answered (a new `batch`).
   const watchBuild = useCallback(building => {
-    const scripts = Array.isArray(building?.scripts) ? building.scripts.length : 0;
+    if (!building) return;
+    const scripts = Array.isArray(building.scripts) ? building.scripts.length : 0;
+    const batch = building.batch ?? 0;
+    const unseen = buildBatch.current !== null && batch > buildBatch.current;
+    buildBatch.current = batch;
     if (!scripts) return;
     if ((building.done || 0) < scripts) { buildRunning.current = true; return; }
-    if (!buildRunning.current) return;
+    if (!buildRunning.current && !unseen) return;
     buildRunning.current = false;
     if (!building.error) setBuilds(count => count + 1);
   }, []);
@@ -260,7 +268,8 @@ export function useEditMode({ client, file, active, reading = true }) {
       return;
     }
     files.current = reply.files || null;
-    setState(reply);
+    // A change's answer says nothing of the part's drawing or the assemblies it is in: they stay as last read.
+    setState(current => (reply.change && current ? { drawing: current.drawing, assemblies: current.assemblies, ...reply } : reply));
     if ("bar" in reply) setBar(reply.bar);
     setStatus("ready");
     readError.current = "";
@@ -364,6 +373,7 @@ export function useEditMode({ client, file, active, reading = true }) {
     try {
       // Every change is made where the rollback bar is, unless the request says where.
       const placed = "bar" in request || !barRef.current ? request : { ...request, bar: { before: barRef.current.before } };
+      editSent();
       const reply = await client.editChange({ ...placed, file, files: files.current || undefined });
       if (reply.choose) { setChoice({ request, options: reply.choose }); return reply; }
       if (!reply.ok) {
@@ -883,11 +893,12 @@ export function useEditMode({ client, file, active, reading = true }) {
   // (`change` with `build`), asked after while it builds for as long as a build may take. A part opened as its STEP is shown
   // by it, as the STEP is only what an export wrote once. Null where it did not build (the error says why in the one
   // phrase), the view went or the file moved on meanwhile.
-  const builtModel = useCallback(async () => {
+  // `of`: another of the project's models, by its script (the assembly a part is in), in place of this one.
+  const builtModel = useCallback(async (of = file) => {
     if (!supported || !file) return null;
     let asked = false;
     for (let polls = 0; polls < ADOPT_POLLS; polls += 1) {
-      const probe = await client.editState(file, null, { probe: true });
+      const probe = await client.editState(of, null, { probe: true });
       if (!mounted.current || fileRef.current !== file) return null;
       const found = probe?.editable ? modelOf(probe) : null;
       if (!found) return null;
@@ -897,7 +908,7 @@ export function useEditMode({ client, file, active, reading = true }) {
       }
       if (!found.building) {
         if (asked) { setError(didNotBuild(probe.partError || "")); return null; }
-        const reply = await client.editChange({ file, build: true });
+        const reply = await client.editChange({ file: of, build: true });
         if (!mounted.current || fileRef.current !== file) return null;
         if (!reply?.ok) { setError(didNotBuild(reply?.error || "")); return null; }
         asked = true;

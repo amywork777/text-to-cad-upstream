@@ -224,6 +224,14 @@ class EditService(unittest.TestCase):
         # The project's brief names its units; a part read on its own would guess millimetres.
         self.assertEqual(state["units"], "in")
 
+    def test_a_part_names_the_assemblies_that_place_it_and_an_assembly_names_none(self):
+        root = project(STACK, hidden=True)
+        self.addCleanup(shutil.rmtree, root.parent.parent, True)
+        stack = (root / "assemblies" / "stack.py").resolve()
+        plate = next(root.rglob("plate.py"))
+        self.assertEqual(self.service.state(str(plate))["assemblies"], [{"title": "Stack", "script": str(stack)}])
+        self.assertNotIn("assemblies", self.service.state(str(stack)))
+
     def test_a_model_built_outside_the_folder_read_says_why(self):
         root = project(STACK, hidden=True, git=False)
         self.addCleanup(shutil.rmtree, root.parent.parent, True)
@@ -810,6 +818,25 @@ class ModelsOfTheEngine(unittest.TestCase):
                          [("plate", model_id(self.root / "plate.py", "plate"), None),
                           ("post", model_id(self.root / "post.py", "post"), None)])
         self.assertEqual([feature["kind"] for feature in state["components"][0]["features"]], ["Boss-Extrude", "Hole"])
+
+    def test_an_assembly_with_a_datum_plane_of_its_own_is_still_its_parts(self):
+        rig = self.root / "plane_rig.py"
+        self.addCleanup(rig.unlink, True)
+        rig.write_text(textwrap.dedent("""
+            from build123d import Compound, Plane
+            from cad import model
+            from plate import plate
+            from post import post
+
+            @model
+            def plane_rig():
+                body = plate().shape
+                seat = Plane(body.faces().sort_by()[-1]).offset(2)
+                return Compound(children=[body, seat.location * post().shape], label="plane_rig")
+        """), encoding="utf-8")
+        state = self.service.state(str(rig))
+        self.assertTrue(state["ok"], state.get("error"))
+        self.assertEqual([c["name"] for c in state["components"]], ["plate", "post"])
 
     def test_an_assembly_part_carries_the_label_its_body_gave_it(self):
         state = self.service.state(str(self.root / "labelled_rig.py"))

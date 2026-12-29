@@ -16,12 +16,13 @@ draws those blue and the rest black.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 from scipy.optimize import least_squares
 
 from .sketch import STATUS_FULLY, STATUS_OVER, STATUS_UNDER, Arc, Circle, Line, Point, SketchError
+from .solved import SOLVED, description
 
 __all__ = ["Solution", "solve"]
 
@@ -268,6 +269,25 @@ def _rank(matrix: np.ndarray) -> int:
 
 
 def solve(sketch, prefer=()) -> Solution:
+    """The sketch solved, its points and radii written where they belong. One solved before with the same names and
+    numbers takes that answer (``solved.py``)."""
+    key = description(sketch, prefer)
+    kept = SOLVED.get(key)
+    if kept is not None:
+        x, measured, redundant, solution = kept
+        _Unknowns(sketch).write(sketch, x)
+        for index, value in measured:
+            sketch.relations[index].measured = value
+        return replace(solution, redundant=[sketch.relations[index] for index in redundant], movable=set(solution.movable))
+    x, solution = _solve(sketch, prefer)
+    places = {id(relation): index for index, relation in enumerate(sketch.relations)}
+    SOLVED.keep(key, (x, tuple((index, relation.measured) for index, relation in enumerate(sketch.relations) if relation.driven),
+                      tuple(places[id(relation)] for relation in solution.redundant),
+                      replace(solution, redundant=[], movable=set(solution.movable))))
+    return solution
+
+
+def _solve(sketch, prefer) -> tuple[np.ndarray, Solution]:
     u = _Unknowns(sketch)
     coordinates = [abs(c) for p in sketch.points for c in (p.x, p.y)] + [abs(float(r.value)) for r in sketch.relations if r.value is not None]
     scale = max([1.0, *coordinates])
@@ -321,7 +341,7 @@ def solve(sketch, prefer=()) -> Solution:
 
     # How defined: the Jacobian's rank against the unknowns, and each relation's share of it.
     if not (n and m):
-        return Solution(STATUS_FULLY if n == 0 else STATUS_UNDER, n, [], worst, set(u.owners))
+        return x, Solution(STATUS_FULLY if n == 0 else STATUS_UNDER, n, [], worst, set(u.owners))
     step = 1e-6 * scale
     jacobian = np.empty((m, n))
     for column in range(n):
@@ -346,4 +366,4 @@ def solve(sketch, prefer=()) -> Solution:
         reach = np.abs(vt[rank_all:]).max(axis=0)
         movable = {owner for owner, size in zip(u.owners, reach) if size > 1e-6}
     status = STATUS_OVER if redundant else STATUS_FULLY if dof == 0 else STATUS_UNDER
-    return Solution(status, dof, redundant, worst, movable)
+    return x, Solution(status, dof, redundant, worst, movable)

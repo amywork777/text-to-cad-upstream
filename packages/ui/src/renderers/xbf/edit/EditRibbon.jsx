@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronsRight, LoaderCircle, Search } from "lucide-react";
+import { ChevronDown, ChevronsRight, ListTree, LoaderCircle, Search } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -19,6 +19,8 @@ import { EDIT_COMMANDS, buildingText, busyState, unitWord } from "./editMode.js"
 import { SKETCH_ENTITIES, SKETCH_FAMILIES, SKETCH_MODIFY, SKETCH_TOOLS, sketchKey } from "./sketchMode.js";
 import { ConstructionIcon, NormalToIcon, SKETCH_TOOL_ICONS } from "./sketchIcons.jsx";
 import { SOLID_GROUPS, booleanOf, nxCommand, workspaceTabs } from "./nx.js";
+import WorkspacePicker from "./WorkspacePicker.jsx";
+import { workspaceChoices } from "./workspaces.js";
 import CommandSearchBox from "./CommandSearchBox.jsx";
 import { customCommandId } from "./customFeature.js";
 import { FeatureIcon } from "./featureIcons.jsx";
@@ -28,6 +30,10 @@ import { WORKSPACE_PRESS_CLASS } from "../../../lib/workspaceSurface.js";
 // in CAD mode as in AI, as SolidWorks keeps its view tools on the Heads-up View toolbar: the ribbon never repeats
 // one, and its command search finds them all the same.
 const LABELS = Object.freeze({ clip: "Section View", select: "Select", exploded: "Exploded View" });
+// The commands the narrow toolbar keeps in reach, by `SOLID_GROUPS`' ids; its More menu has every one.
+const COMMON = Object.freeze(["sketch", "extrude", "cut", "hole", "fillet"]);
+// A narrow toolbar's button: the row's width shared out, its name put away only in a view too small for it.
+const NARROW_BUTTON_CLASS = "w-auto min-w-9 max-w-[4.75rem] flex-1 @max-md/cad-viewport:h-9 @max-md/cad-viewport:justify-center @max-md/cad-viewport:pt-0 @max-md/cad-viewport:[&>span]:sr-only";
 // A sketch tool family's button name, as SolidWorks' flyouts are named.
 const FAMILY_NAMES = Object.freeze({ rectangle: "Rectangle", circle: "Circle", arc: "Arc", slot: "Slot", move_entities: "Move Entities" });
 // Each command a picture large enough to tell apart, as SolidWorks' CommandManager draws its own: every
@@ -48,7 +54,7 @@ const TAB_ROW_BUTTON_CLASS = "size-7 rounded-control hover:bg-cad-ws-hover";
 // A tab: its name as it is written, the one in front underlined.
 const TAB_CLASS = "flex items-center border-b-2 border-transparent px-2.5 text-xs leading-none text-foreground/75 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45";
 // A group's title under its buttons; where it is the group's menu it is a button too.
-const TITLE_CLASS = "py-0.5 text-tiny leading-3 text-muted-foreground";
+const TITLE_CLASS = "whitespace-nowrap py-0.5 text-tiny leading-3 text-muted-foreground";
 // The title's band: a rule the width of the group, meeting the divider, the title centered under it, so it names the whole group and not the button over it.
 const TITLE_BAND_CLASS = "flex w-full justify-center border-t border-border px-1.5 py-0.5";
 // The same rule on across the row past the last group, 20px up being the band under it, so it never stops short.
@@ -59,10 +65,10 @@ const STATUS_CLASSES = Object.freeze({ "Fully defined": "text-foreground", "Unde
 const MORE_WIDTH_PX = 46;
 const ALL_NAMED = Object.freeze({ compact: false, count: Infinity, partial: 0 });
 
-function RibbonButton({ label, icon, active, disabled = false, description, onClick, compact = false, hint }) {
+function RibbonButton({ label, icon, active, disabled = false, description, onClick, compact = false, hint, className }) {
   return <TooltipHint content={hint || label}>
     <button type="button" aria-label={label} aria-pressed={active} aria-description={description} disabled={disabled}
-      className={cn(BUTTON_CLASS, active && PRESSED_CLASS, compact && "w-9 justify-center pt-0")}
+      className={cn(BUTTON_CLASS, active && PRESSED_CLASS, compact && "w-9 justify-center pt-0", className)}
       onClick={onClick}>
       {icon}
       {compact ? null : <span className={LABEL_CLASS}>{label}</span>}
@@ -225,12 +231,13 @@ function GroupMenu({ title, items }) {
 }
 
 /** The groups that did not fit, as one menu: each group's title, then its commands. */
-function MoreMenu({ groups }) {
+function MoreMenu({ groups, named = false }) {
   return <DropdownMenu modal={false}>
     <TooltipHint content="More commands">
       <DropdownMenuTrigger asChild>
-        <button type="button" aria-label="More commands" className={cn(BUTTON_CLASS, "w-9 justify-center pt-0 aria-expanded:bg-cad-ws-selected [&_svg]:size-5")}>
-          <ChevronsRight aria-hidden="true" />
+        <button type="button" aria-label="More commands" className={cn(BUTTON_CLASS, "aria-expanded:bg-cad-ws-selected",
+          named ? NARROW_BUTTON_CLASS : "w-9 justify-center pt-0 [&_svg]:size-5")}>
+          <ChevronsRight aria-hidden="true" />{named ? <span className={LABEL_CLASS}>More</span> : null}
         </button>
       </DropdownMenuTrigger>
     </TooltipHint>
@@ -281,6 +288,16 @@ function RibbonGroups({ groups }) {
   </>;
 }
 
+/** The narrow toolbar's one row: the commands used most (`COMMON`), and every other in its More menu. */
+function CommonCommands({ groups }) {
+  const items = groups.flatMap(group => group.items);
+  return <div className="flex min-w-0 flex-1 items-start gap-step px-pad py-1" data-cad-ribbon-common="">
+    {COMMON.map(id => items.find(item => item.id === id)).filter(Boolean).map(({ id, menu: _menu, ...item }) =>
+      <RibbonButton key={id} {...item} className={NARROW_BUTTON_CLASS} />)}
+    <MoreMenu groups={groups} named />
+  </div>;
+}
+
 /**
  * What the command search may run, `{ id, label, icon, disabled, description, run }` for each item of `groups` (a family's
  * flyout tools too) and of `extras`, by its id: the toolbar's own items, so the search lists what the toolbar has, named, pictured
@@ -315,6 +332,11 @@ function searchable(groups, extras = []) {
  * `RendererShell`'s `ribbon(tools, view)`). The view's own controls, Projection, Display and Preview,
  * stay on the strip, as they are with the CAD tools hidden.
  *
+ * The workspace picker (`WorkspacePicker.jsx`) stands at its left: Design, Assemble, Drawing and Render, each with its
+ * own tabs (`workspaces.js`). Laid out narrow (`narrow`, `kit/shell/editorMode.js`) the picker is a button of the tab
+ * row, the Features tab is one row of the commands used most with the rest under More, and Tree brings out the design
+ * tree, which the narrow layout puts away.
+ *
  * S asks for the command search (`edit.findAsked` counts the asks, `useEditShortcuts.js`): a box under
  * the toolbar (`CommandSearchBox.jsx`) that finds any button of the toolbar by name, on whichever tab, and
  * runs it as pressing the button does (`searchable`).
@@ -322,16 +344,20 @@ function searchable(groups, extras = []) {
  * @param {{ tools: import("../../kit/tools/FloatingToolBar.js").ViewportTool[],
  *   edit: ReturnType<typeof import("./useEditMode.js").useEditMode>, onCommand?: (id: string) => void,
  *   onSketch?: () => void, sketchLabel?: string, onNormalTo?: (() => void) | null,
- *   view?: { status?: import("react").ReactNode } | null }} props
+ *   view?: { status?: import("react").ReactNode, tree?: { shown: boolean, toggle: () => void } | null } | null, narrow?: boolean,
+ *   assemblies?: { title: string, open: () => void }[], onRender?: (() => void) | null, onOpenDrawing?: (() => void) | null }} props
  *   `onCommand` opens a command (the surface turns Select to what it picks); `onSketch` is the
- *   Sketch button (`sketchLabel`: "Edit Sketch" while a sketch is selected). The workspace has no agent, so
+ *   Sketch button (`assemblies`: those the part may be opened in; `onRender` turns to Preview; `onOpenDrawing` opens the
+ *   drawn sheet; `sketchLabel`: "Edit Sketch" while a sketch is selected). The workspace has no agent, so
  *   the toolbar has no Ask, Add to context or Annotate.
  */
 export default function EditRibbon({ tools, edit, onCommand = id => edit.open(id), onSketch = () => edit.startPicking(), sketchLabel = "Sketch",
-  canOpenParts = false, onNormalTo = null, view = null }) {
+  canOpenParts = false, onNormalTo = null, view = null, narrow = false, assemblies = [], onRender = null, onOpenDrawing = null }) {
   const byId = new Map(tools.map(tool => [tool.id, tool]));
   // The tab in front, as NX keeps it while the part is open.
   const [tab, setTab] = useState("solid");
+  // A part's workspace: Design, or Drawing. An assembly's is Assemble.
+  const [drafting, setDrafting] = useState(false);
   const state = edit.state;
   const sketch = edit.sketch;
   // A sketch ends, Finish Sketch or not: the toolbar returns to Solid, not to the tab the sketch was opened from.
@@ -339,6 +365,7 @@ export default function EditRibbon({ tools, edit, onCommand = id => edit.open(id
   if (sketched !== Boolean(sketch)) {
     setSketched(Boolean(sketch));
     if (!sketch) setTab("solid");
+    setDrafting(false);
   }
   // Each sketch tool family's tool last picked from its flyout, shown as its button.
   const [lastOfFamily, setLastOfFamily] = useState({});
@@ -361,6 +388,11 @@ export default function EditRibbon({ tools, edit, onCommand = id => edit.open(id
   const placingWords = !placing ? undefined : canOpenParts
     ? "This is the assembly. Isolate a part to edit it: double-click it in the design tree."
     : "This is the assembly. Ask the agent to change a part.";
+  const workspace = placing ? "assemble" : drafting && !sketch ? "drawing" : "design";
+  const choices = workspaceChoices({ assembly: placing, held: Boolean(edit.command || sketch || edit.picking || edit.saving), canOpenParts,
+    targets: assemblies, canRender: Boolean(onRender) });
+  const pickWorkspace = id => { if (id === "render") onRender?.(); else setDrafting(id === "drawing"); };
+  const picker = <WorkspacePicker value={workspace} choices={choices} onPick={pickWorkspace} narrow={narrow} />;
   const commandIcon = id => { const Icon = COMMAND_ICONS[id]; return <Icon aria-hidden="true" />; };
   // A model effect of the strip (Exploded View, Section View) has no tool to take in hand: its row opens in a popover
   // under the button pressed, or under the ribbon when it is run from a group's menu or the command search.
@@ -375,6 +407,7 @@ export default function EditRibbon({ tools, edit, onCommand = id => edit.open(id
   // The tab row: Undo and Redo as small icons at its left, the tabs, and at its right where the part stands.
   // In a narrow panel the tabs scroll sideways rather than being cut off by the ribbon's edge.
   const tabRow = (list, active, onPick, end) => <div data-cad-ribbon-tabs="" className="flex h-control shrink-0 items-center gap-step border-b border-border px-pad">
+    {narrow ? picker : null}
     <div className="flex shrink-0 items-center gap-step pr-2">
       <ToolbarButton label="Undo" className="hover:bg-cad-ws-hover" disabled={!edit.canUndo} onClick={() => void edit.undo()}><UndoIcon className="size-4" /></ToolbarButton>
       <ToolbarButton label="Redo" className="hover:bg-cad-ws-hover" disabled={!edit.canRedo} onClick={() => void edit.redo()}><RedoIcon className="size-4" /></ToolbarButton>
@@ -385,9 +418,13 @@ export default function EditRibbon({ tools, edit, onCommand = id => edit.open(id
         onClick={() => onPick(each.id)}>{each.title}</button>)}
     </div>
     <div className="ml-auto flex min-w-0 shrink items-center gap-2 overflow-hidden pl-2">
-      {/* The command search, as NX's Command Finder is: an icon, S its key (its tooltip says so). */}
-      <ToolbarButton label="Search commands" shortcut="S" data-cad-command-finder="" aria-haspopup="dialog" aria-expanded={finding}
+      {/* The command search, S its key: a box to type in where the toolbar is wide, an icon where it is narrow. */}
+      {narrow ? <ToolbarButton label="Search commands" shortcut="S" data-cad-command-finder="" aria-haspopup="dialog" aria-expanded={finding}
         className={TAB_ROW_BUTTON_CLASS} onClick={() => setFinding(true)}><Search className="size-4" /></ToolbarButton>
+        : <button type="button" aria-label="Search commands" aria-keyshortcuts="S" data-cad-command-finder="" aria-haspopup="dialog" aria-expanded={finding}
+          className="flex h-6 w-48 shrink items-center gap-1.5 rounded-control border border-border bg-background px-2 text-xs text-muted-foreground transition-colors hover:bg-cad-ws-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45"
+          onClick={() => setFinding(true)}><Search className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate text-left">Search commands</span><kbd className="font-sans text-tiny">S</kbd></button>}
       {view?.status || null}
       {/* Where the part stands, one quiet group behind a thin rule. */}
       <div className="flex min-w-0 items-center gap-2 border-l border-border pl-2 text-xs leading-4 text-muted-foreground empty:hidden" aria-live="polite">{end}</div>
@@ -397,10 +434,17 @@ export default function EditRibbon({ tools, edit, onCommand = id => edit.open(id
   const ribbon = (label, groups, end, { tabs, active, onPick, key = label, sketching = false, finds }) => <>
     <div ref={ribbonRef} data-cad-ribbon="" data-cad-sketch-ribbon={sketching ? "" : undefined}
       aria-busy={busy ? true : undefined}
-      className="relative flex min-h-0 shrink-0 flex-col overflow-hidden border-b border-border bg-cad-ws-panel" role="toolbar" aria-label={label}>
-      {tabRow(tabs, active, onPick, end)}
-      <div className="flex min-h-0 items-stretch overflow-hidden">
-        <RibbonGroups key={key} groups={groups} />
+      className="relative flex min-h-0 shrink-0 items-stretch overflow-hidden border-b border-border bg-cad-ws-panel" role="toolbar" aria-label={label}>
+      {narrow ? null : picker}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {tabRow(tabs, active, onPick, end)}
+        <div className="flex min-h-0 items-stretch overflow-hidden">
+          {narrow && active === "solid" ? <CommonCommands groups={groups} /> : <RibbonGroups key={key} groups={groups} />}
+          {narrow && view?.tree ? <div className="flex shrink-0 items-start border-l border-border px-pad py-1">
+            <RibbonButton label="Tree" hint="FeatureManager design tree" icon={<ListTree aria-hidden="true" />} active={view.tree.shown} onClick={view.tree.toggle}
+              className="w-11 @max-md/cad-viewport:h-9 @max-md/cad-viewport:w-9 @max-md/cad-viewport:justify-center @max-md/cad-viewport:pt-0 @max-md/cad-viewport:[&>span]:sr-only" />
+          </div> : null}
+        </div>
       </div>
       {busy ? <Progress value={busy.progress} className="absolute inset-x-0 bottom-0" aria-label={busy.text} /> : null}
     </div>
@@ -514,11 +558,13 @@ export default function EditRibbon({ tools, edit, onCommand = id => edit.open(id
   const customFlyout = customShown ? { ...customShown, id: "custom-features", variants: customItems,
     menu: <FamilyMenu label="Custom" noun="features" items={customItems}
       onPick={each => setLastOfFamily(current => ({ ...current, custom: each }))} /> } : null;
-  const drawing = placing ? [] : state?.drawing ? [panelItem("drawing", "Drawing", <DrawingIcon />, "drawing")]
+  const drawing = placing ? [] : state?.drawing ? [panelItem("drawing", "Drawing", <DrawingIcon />, "drawing"),
+    ...(state.drawing.drawn && onOpenDrawing ? [{ id: "open-drawing", label: "Open Drawing", icon: <DrawingIcon />,
+      description: "Opens the part's drawing sheet", onClick: () => onOpenDrawing() }] : [])]
     : [{ id: "make-drawing", label: "Make Drawing", icon: <DrawingIcon />, disabled: edit.status !== "ready" || edit.saving,
       onClick: async () => { const reply = await edit.drawing({ make: true }); if (reply?.ok) edit.inspect("drawing"); } }];
   // An assembly: it places its parts (Assembly Constraints), or the view has parts to separate (Exploded Views).
-  const tabs = workspaceTabs({ assembly: placing, drawing: drawing.length > 0 });
+  const tabs = workspaceTabs({ workspace });
   const front = tabs.find(each => each.id === tab) || tabs[0];
   // Solid's groups (`SOLID_GROUPS`) show their most-used commands as buttons; the other tabs' groups are small
   // enough to show every one (`whole`). Every group's title is its menu all the same.
@@ -554,9 +600,9 @@ export default function EditRibbon({ tools, edit, onCommand = id => edit.open(id
     {statusLine(status, Boolean(state?.building?.error))}
     {state?.units ? <span className="min-w-0 truncate text-xs text-muted-foreground" title={unitWord(state.units)}>{unitWord(state.units)}</span> : null}
   </>, { tabs, active: front.id, onPick: setTab, key: `Design:${front.id}`,
-    // Every tab's items, not the one in front; a command's Subtract is the Boolean of the unite command's dialog. An
+    // Every workspace's items, not the tab in front's; a command's Subtract is the Boolean of the unite command's dialog. An
     // assembly has no Features or Sketch tab, but its search finds their commands all the same, dimmed, saying to
     // isolate a part.
-    finds: () => searchable([...(placing ? ["solid", "sketch"] : []), ...tabs.map(each => each.id)].flatMap(id => groupsOf[id]()),
+    finds: () => searchable((placing ? ["solid", "sketch", "assemble", "inspect"] : ["solid", "sketch", "inspect", "drafting"]).flatMap(id => groupsOf[id]()),
       [...EDIT_COMMANDS.filter(command => booleanOf(command.id)?.value === "subtract").map(commandItem), ...stripTools]) });
 }

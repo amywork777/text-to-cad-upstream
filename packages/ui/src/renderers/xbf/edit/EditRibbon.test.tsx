@@ -59,9 +59,16 @@ it("has no agent in it: no Ask the agent group, and no Ask, Add to context or An
   expect(named.filter(name => ['Ask', 'Add to context', 'Annotate', 'Pencil', 'Shapes'].includes(name || ''))).toEqual([]);
 });
 
-it("heads the toolbar with Features, Sketch and Evaluate, and Drawing where a part has its sheet; an assembly with Assembly, then Evaluate", () => {
+/** Turns the toolbar to a workspace from its picker. */
+async function turnTo(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(screen.getByRole('button', { name: /^Workspace: / }));
+  await user.click(within(screen.getByRole('menu')).getByText(name));
+}
+const workspaceNow = () => screen.getByRole('button', { name: /^Workspace: / }).getAttribute('aria-label');
+
+it("heads the toolbar with Features, Sketch and Evaluate in Design; an assembly with Assembly, then Evaluate", () => {
   const { rerender } = render(<EditRibbon tools={PART_TOOLS} edit={edit() as never} />);
-  expect(tabNames()).toEqual(['Features', 'Sketch', 'Evaluate', 'Drawing']);
+  expect(tabNames()).toEqual(['Features', 'Sketch', 'Evaluate']);
   expect(frontTab()).toBe('Features');
   // An assembly places its parts, each modeled on its own: no Features or Sketch tab of commands that cannot run there,
   // and no sheet. It opens on Assembly, as SolidWorks' assembly CommandManager does.
@@ -131,13 +138,20 @@ it("names each group's menu apart from a command of the same name, the group's w
   expect(new Set(names).size).toBe(names.length);
 });
 
-it("keeps the drawing's commands in the Drawing tab", async () => {
+it("keeps the drawing's commands in the Drawing workspace, and opens the sheet once it is drawn", async () => {
   const user = userEvent.setup();
   const { rerender } = render(<EditRibbon tools={PART_TOOLS} edit={edit() as never} />);
-  await user.click(screen.getByRole('tab', { name: 'Drawing' }));
+  await turnTo(user, 'Drawing');
+  expect([workspaceNow(), tabNames()]).toEqual(['Workspace: Drawing', ['Drawing']]);
   expect(layout()).toEqual({ Sheet: ['Make Drawing'] });
   rerender(<EditRibbon tools={PART_TOOLS} edit={edit({ state: { units: 'mm', components: [], drawing: { sheets: 1 } } }) as never} />);
   expect(layout()).toEqual({ Sheet: ['Drawing'] });
+  const onOpenDrawing = vi.fn();
+  rerender(<EditRibbon tools={PART_TOOLS} edit={edit({ state: { units: 'mm', components: [], drawing: { drawn: true } } }) as never} onOpenDrawing={onOpenDrawing} />);
+  await user.click(command('Sheet', 'Open Drawing'));
+  expect(onOpenDrawing).toHaveBeenCalledTimes(1);
+  await turnTo(user, 'Design');
+  expect(tabNames()).toEqual(['Features', 'Sketch', 'Evaluate']);
 });
 
 it("opens Expressions in the place the other Evaluate panels open, and puts it away again", async () => {
@@ -209,7 +223,7 @@ it("brings the Sketch tab to the front while a sketch is open, and Exit Sketch r
   expect(sketching.exitSketch).toHaveBeenCalledTimes(1);
   // It ends: Features, not the tab it was opened from.
   rerender(<EditRibbon tools={PART_TOOLS} edit={edit() as never} />);
-  expect(tabNames()).toEqual(['Features', 'Sketch', 'Evaluate', 'Drawing']);
+  expect(tabNames()).toEqual(['Features', 'Sketch', 'Evaluate']);
   expect(frontTab()).toBe('Features');
 });
 
@@ -554,10 +568,20 @@ async function menuOf(user: ReturnType<typeof userEvent.setup>, trigger: HTMLEle
 }
 async function toolbarHas(user: ReturnType<typeof userEvent.setup>) {
   const names = new Set<string>();
-  const titles = () => screen.getAllByRole('button').filter(button => button.getAttribute('aria-haspopup') === 'menu' && button.getAttribute('aria-label') !== 'More commands');
-  for (const tab of screen.getAllByRole('tab')) {
-    await user.click(tab);
-    for (const trigger of titles()) (await menuOf(user, trigger)).forEach(name => names.add(name));
+  const titles = () => screen.getAllByRole('button').filter(button => button.getAttribute('aria-haspopup') === 'menu'
+    && button.getAttribute('aria-label') !== 'More commands' && !button.hasAttribute('data-cad-workspace-picker'));
+  const read = async () => {
+    for (const tab of screen.getAllByRole('tab')) {
+      await user.click(tab);
+      for (const trigger of titles()) (await menuOf(user, trigger)).forEach(name => names.add(name));
+    }
+  };
+  await read();
+  // A part's drawing commands are in a workspace of their own; a sketch being edited and an assembly have none.
+  if (workspaceNow() === 'Workspace: Design' && screen.getAllByRole('tab').length > 1) {
+    await turnTo(user, 'Drawing');
+    await read();
+    await turnTo(user, 'Design');
   }
   return names;
 }
@@ -643,4 +667,47 @@ it("holds every custom feature in one Custom flyout, the project's own first, ea
 it("has no Custom group where the project declares no feature", () => {
   render(<EditRibbon tools={PART_TOOLS} edit={edit() as never} />);
   expect(screen.queryByRole('group', { name: 'Custom' })).toBeNull();
+});
+
+it("turns to Render through the viewer's Preview, and to Assemble by opening the assembly the part is in", async () => {
+  const user = userEvent.setup();
+  const onRender = vi.fn();
+  const open = vi.fn();
+  const { rerender } = render(<EditRibbon tools={PART_TOOLS} edit={edit() as never} onRender={onRender} assemblies={[{ title: 'Shelf', open }]} />);
+  await turnTo(user, 'Render');
+  expect([onRender.mock.calls.length, workspaceNow()]).toEqual([1, 'Workspace: Design']);
+  await user.click(screen.getByRole('button', { name: /^Workspace: / }));
+  expect(screen.getByRole('menu').textContent).toContain('Opens Shelf');
+  await user.click(within(screen.getByRole('menu')).getByText('Assemble'));
+  expect(open).toHaveBeenCalledTimes(1);
+  // In several, each is a row of its own; in none, Assemble says so and can not be pressed.
+  const other = vi.fn();
+  rerender(<EditRibbon tools={PART_TOOLS} edit={edit() as never} assemblies={[{ title: 'Shelf', open }, { title: 'Rack', open: other }]} />);
+  await turnTo(user, 'Rack');
+  expect(other).toHaveBeenCalledTimes(1);
+  rerender(<EditRibbon tools={PART_TOOLS} edit={edit() as never} />);
+  await user.click(screen.getByRole('button', { name: /^Workspace: / }));
+  const assemble = within(screen.getByRole('menu')).getByRole('menuitemcheckbox', { name: /Assemble/ });
+  expect([assemble.getAttribute('aria-disabled'), assemble.textContent]).toEqual(['true', 'AssembleNo assembly in this project uses this part.']);
+});
+
+it("folds to one row of the commands used most when narrow, every other under More, and the design tree on a button", async () => {
+  const user = userEvent.setup();
+  const onCommand = vi.fn();
+  const toggle = vi.fn();
+  render(<EditRibbon tools={PART_TOOLS} edit={edit() as never} onCommand={onCommand} narrow view={{ tree: { shown: false, toggle } }} />);
+  expect(screen.queryAllByRole('group')).toEqual([]);
+  const row = document.querySelector<HTMLElement>('[data-cad-ribbon-common]')!;
+  expect(within(row).getAllByRole('button').map(button => button.getAttribute('aria-label')))
+    .toEqual(['Sketch', 'Extruded Boss/Base', 'Extruded Cut', 'Hole Wizard', 'Fillet', 'More commands']);
+  await user.click(within(row).getByRole('button', { name: 'More commands' }));
+  await user.click(within(screen.getByRole('menu')).getByText('Shell'));
+  expect(onCommand).toHaveBeenCalledWith('shell');
+  const tree = screen.getByRole('button', { name: 'Tree' });
+  expect(tree.getAttribute('aria-pressed')).toBe('false');
+  await user.click(tree);
+  expect(toggle).toHaveBeenCalledTimes(1);
+  // Another tab is its groups, folding on their own.
+  await user.click(screen.getByRole('tab', { name: 'Evaluate' }));
+  expect(Object.keys(layout())).toEqual(['Mass', 'Analyze', 'Display', 'Equations']);
 });

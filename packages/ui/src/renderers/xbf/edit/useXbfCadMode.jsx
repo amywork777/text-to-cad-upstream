@@ -3,6 +3,7 @@ import { useViewerHost } from "../../../host/context.js";
 import { NxIconSprite } from "../../../lib/nxIcons.generated.jsx";
 import { editLayoutHost } from "../../../tab-store/editLayoutHost.js";
 import { transitionCameraToViewPreset } from "../../kit/camera/runtimeCamera.js";
+import { useNarrowEditor } from "../../kit/shell/editorMode.js";
 import { requestSceneFrame } from "../../kit/viewport/sceneFrames.js";
 import { XBF_TOOL } from "../tools.js";
 import { XBF_SELECT_DEFAULT } from "../XbfSelectionModes.jsx";
@@ -148,14 +149,17 @@ export function useXbfEditLayout({ client, file, services, active, compact = fal
  * @param {boolean} [options.isolated]  Something is isolated: a double-click on empty space leaves the isolation first.
  * @param {string[]} [options.isolatedLabels]  The isolated rows' labels in the model tree, which say on an assembly
  *   which part to open to change it (`isolatedPart`).
+ * @param {(() => void) | null} [options.onRender]  Turns to the viewer's Preview: the Render workspace.
  */
 export function useXbfCadMode({ view, document, scene, tree, assembly, loading, updating, revision, selectedElementIds, setChosen, facts, toolMode,
-  previewing, ensureSelect, setSelectFilter, viewportRef, lookAt, pickAt = null, isolated = false, isolatedLabels = EMPTY }) {
+  previewing, ensureSelect, setSelectFilter, viewportRef, lookAt, pickAt = null, isolated = false, isolatedLabels = EMPTY,
+  onRender = null }) {
   const host = useViewerHost();
   const file = view.file.path;
   const services = document.services;
   const layout = useXbfEditLayout({ client: document.client, file, services, active: !loading, compact: Boolean(view.appearance?.compact) });
   const { edit, editing, cad, editable, busy: layoutHeld } = layout;
+  const builtAssembly = edit.builtModel;
   useEditShortcuts(edit, editing);
   const editTree = useMemo(() => featureTree(edit.state), [edit.state]);
   const editNames = useMemo(() => featureNames(edit.state?.rows || EMPTY), [edit.state?.rows]);
@@ -472,6 +476,19 @@ export function useXbfCadMode({ view, document, scene, tree, assembly, loading, 
     return from ? { title: from.title, open: () => openFile(from.file) } : null;
   }, [openFile, file, services.preferences]);
 
+  // The assemblies the Assemble workspace opens on a part: the one it was opened from, and the project's that place it,
+  // each built first where the engine holds none (`builtModel`).
+  const narrow = useNarrowEditor();
+  const placedIn = edit.state?.assemblies;
+  const assemblies = useMemo(() => {
+    if (!openFile) return EMPTY;
+    const found = (placedIn || EMPTY).map(({ title, script }) => ({ title,
+      open: () => void builtAssembly(script).then(id => { if (id) openFile(id); }, () => {}) }));
+    return found.length ? found : backTo ? [backTo] : EMPTY;
+  }, [openFile, placedIn, backTo, builtAssembly]);
+  // The part's drawn sheet, opened by its path as the host opens any file of the project.
+  const drawnSheet = edit.state?.drawing?.drawn ? `${edit.state.root}/${edit.state.drawing.pdf}` : "";
+
   // ---- the frame --------------------------------------------------------------------------------
   // The place beside the design tree where an open command's or sketch's panel floats in a card of its own.
   const [commandCard, setCommandCard] = useState(null);
@@ -511,7 +528,8 @@ export function useXbfCadMode({ view, document, scene, tree, assembly, loading, 
     iconSprite: <NxIconSprite />,
     layoutControl: editable && !layout.hosted ? editLayoutControl({ value: layout.layout, onChange: layout.setLayout, disabled: layoutHeld }) : null,
     ribbon: editing ? (stripTools, shown) => <EditRibbon tools={stripTools} view={shown} edit={edit} onCommand={startEditCommand} onSketch={startSketchCommand}
-      sketchLabel={selectedTreeSketch ? "Edit Sketch" : "Sketch"} canOpenParts={Boolean(openPart)} onNormalTo={normalTarget ? edit.lookNormalTo : null} /> : null,
+      sketchLabel={selectedTreeSketch ? "Edit Sketch" : "Sketch"} canOpenParts={Boolean(openPart)} onNormalTo={normalTarget ? edit.lookNormalTo : null}
+      narrow={narrow} assemblies={assemblies} onRender={onRender} onOpenDrawing={openFile && drawnSheet ? () => openFile(drawnSheet) : null} /> : null,
     leftDock: editing ? <EditBrowser edit={editWithRows} names={editNames} tree={editTree} references={references} onEditSketch={openTreeSketch}
       onPlane={sketchOnPlane} onOpenPart={openPart} backTo={backTo} card={commandCard} onDeselect={deselect} /> : null,
     dialogPlace: editing ? setCommandCard : null,

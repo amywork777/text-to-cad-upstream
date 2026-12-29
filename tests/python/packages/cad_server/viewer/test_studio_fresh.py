@@ -25,12 +25,13 @@ class StaleModelTest(unittest.TestCase):
         # The engine's build read the script as it was then (v1): its fingerprint is those bytes.
         self.model = {"version": "v1", "source": {"script": str(self.script), "fingerprint": _digest("HEIGHT = 10.0\n")}}
         self.built: list[Path] = []
+        self.building = False  # the edit service, on this script
 
     def held(self, ident: str):
         return self.model, "", ""
 
     def refresh(self) -> bool:
-        return studio_fresh.refresh("id-1", held=self.held, build=self.built.append)
+        return studio_fresh.refresh("id-1", held=self.held, build=self.built.append, pending=lambda _script: self.building)
 
     def test_a_script_changed_since_its_build_is_built_again_once_for_those_bytes(self) -> None:
         with mock.patch.dict(os.environ, {"CAD_STUDIO_ENGINE": "1"}):
@@ -46,6 +47,16 @@ class StaleModelTest(unittest.TestCase):
             self.script.write_bytes("HEIGHT = 20.0\n".encode("utf-8"))
             self.assertTrue(self.refresh())
             self.assertEqual(self.built, [self.script, self.script])
+
+    def test_a_hand_edits_own_build_is_not_asked_for_twice(self) -> None:
+        with mock.patch.dict(os.environ, {"CAD_STUDIO_ENGINE": "1"}):
+            self.script.write_bytes("HEIGHT = 15.0\n".encode("utf-8"))
+            self.building = True
+            self.assertFalse(self.refresh())
+            # That build ended without it (the edit service stopped, say): the next wait asks.
+            self.building = False
+            self.assertTrue(self.refresh())
+            self.assertEqual(self.built, [self.script])
 
     def test_only_studios_engine_builds_and_nothing_is_asked_of_a_model_with_no_script(self) -> None:
         self.script.write_bytes("HEIGHT = 15.0\n".encode("utf-8"))

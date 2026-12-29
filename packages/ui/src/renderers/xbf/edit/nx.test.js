@@ -6,19 +6,13 @@ import { SOLID_GROUPS, booleanOf, buildFailure, navigatorLabel, navigatorTitles,
 
 const titles = options => workspaceTabs(options).map(tab => tab.title);
 
-test("lists Features, Sketch and Evaluate for a part, and Assembly then Evaluate for an assembly", () => {
-  assert.deepEqual(titles({ assembly: false, sketching: false, drawing: false }), ["Features", "Sketch", "Evaluate"]);
-  assert.deepEqual(titles({ assembly: true, sketching: false, drawing: false }), ["Assembly", "Evaluate"]);
-  assert.deepEqual(workspaceTabs({ assembly: true, sketching: false, drawing: false }).map(tab => tab.id), ["assemble", "inspect"]);
-});
-
-test("keeps Drawing where the drawing's commands are, after the rest", () => {
-  assert.deepEqual(titles({ assembly: false, sketching: false, drawing: true }), ["Features", "Sketch", "Evaluate", "Drawing"]);
-  assert.deepEqual(titles({ assembly: true, sketching: false, drawing: true }), ["Assembly", "Evaluate", "Drawing"]);
+test("heads each workspace with its own tabs: Design, Assemble and Drawing", () => {
+  assert.deepEqual(["design", "assemble", "drawing"].map(workspace => titles({ workspace })),
+    [["Features", "Sketch", "Evaluate"], ["Assembly", "Evaluate"], ["Drawing"]]);
 });
 
 test("a sketch being edited has the Sketch tab alone, as the sketch task environment has", () => {
-  assert.deepEqual(workspaceTabs({ assembly: true, sketching: true, drawing: true }), [{ id: "sketch", title: "Sketch" }]);
+  assert.deepEqual(workspaceTabs({ workspace: "assemble", sketching: true }), [{ id: "sketch", title: "Sketch" }]);
 });
 
 test("puts every modeling command in one group", () => {

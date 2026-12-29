@@ -30,7 +30,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from cad.edit import authors, line_endings
@@ -303,6 +303,14 @@ def dependents(root: Path, changed: str) -> list[Path]:
     return sorted(parts, key=lambda path: ("assembl" in str(path).lower(), str(path)))
 
 
+def assemblies_of(root: Path, script: Path) -> list[dict]:
+    """The project's assemblies that place the part ``script`` makes, for the Assemble workspace: each one's title
+    and its script. An assembly is a model kept under an assemblies folder, as ``dependents`` orders them."""
+    script = script.resolve()
+    return [{"title": path.stem.replace("_", " ").capitalize(), "script": str(path)} for path in dependents(root, _relative(root, script))
+            if path != script and "assembl" in _relative(root, path).lower()]
+
+
 def _hash_inside(root: Path, rel: str) -> str | None:
     """A project file's hash as the tracer records it, for a file inside the project only."""
     try:
@@ -384,7 +392,9 @@ class _Tracer:
         except OSError:
             pass
 
-    def ask(self, request: dict, timeout: float = TRACE_TIMEOUT) -> dict:
+    def ask(self, request: dict, timeout: float = TRACE_TIMEOUT, on_written: Callable[[str], None] | None = None) -> dict:
+        """The tracer's answer. ``on_written`` hears the file a change wrote as soon as it is written, before the part is
+        read again."""
         with self._lock:
             if self._process is None or self._process.poll() is not None:
                 self._start()
@@ -414,6 +424,10 @@ class _Tracer:
                 except ValueError:
                     continue  # something the part printed past the tracer
                 if isinstance(reply, dict) and reply.get("id") == ident:
+                    if "written" in reply:
+                        if on_written is not None:
+                            on_written(str(reply["written"]))
+                        continue
                     reply.pop("id", None)
                     return reply
 
@@ -456,34 +470,9 @@ def end_with_parent(exit_code: int = 0) -> None:
     threading.Thread(target=watch, daemon=True).start()
 
 
-# A part built again, in a process of its own: its script's models built by the engine, as the
-# agent's run builds them (``cad.engine.api.build_script``: every model it defines, each writing
-# what its decorators declare), in the engine of this process's environment, which it never starts
-# (``never_start_engine``): with none running, the build fails saying so. A script whose models are
-# none of the engine's runs as it is. It ends with the process that started it: the engine's daemon,
-# which the server is.
-_BUILD = """
-import sys
-from cad.edit.service import end_with_parent, never_start_engine
-end_with_parent(1)
-never_start_engine()
-script = sys.argv[1]
-from cad.engine import api
-try:
-    report = api.build_script(script)
-except Exception as error:
-    print(str(error) or type(error).__name__, file=sys.stderr)
-    raise SystemExit(1)
-if not report.models:
-    import runpy
-    sys.argv = [script]
-    runpy.run_path(script, run_name="__main__")
-    raise SystemExit(0)
-failed = [row for row in report.models if not row.get("ok")]
-if failed:
-    print(str(failed[0].get("error") or "the build failed").strip(), file=sys.stderr)
-    raise SystemExit(1)
-"""
+# The warm build process (``builder.py``): started by its module and not as a program, so a document it builds names no
+# program of the edit service's as the command that builds it again (``cad.engine.api._program``).
+_BUILDER = "from cad.edit.builder import main; main()"
 
 # The client's own line for no server (``cad.engine.client.NOT_RUNNING``): from text-to-cad 0.11.12 a client never
 # starts a server, and says this.
@@ -503,41 +492,143 @@ def never_start_engine() -> None:
     client._start = refused
 
 
-class _Builds:
-    """The parts built again after a change: one queued request per script, in arrival order. Each build is a child
-    process tracked by its handle, so closing the service ends the one running (``stop``). The
-    status says each batch's scripts by name and their documents by id (``document_of``)."""
+class _Builder:
+    """The warm build process: one script asked at a time (``_Builds._work``). One that ends before it answers says why
+    on its stderr, and the next ask starts another."""
 
     def __init__(self, python: tuple[str, ...]) -> None:
         self.python = python
+        self.process: subprocess.Popen | None = None
+        self._answers: queue.Queue[str | None] = queue.Queue()
+        self._said: list[str] = []
+        self._hearing: threading.Thread | None = None
+
+    def start(self) -> subprocess.Popen:
+        """The process, started where none runs."""
+        if self.process is not None and self.process.poll() is None:
+            return self.process
+        self.process = subprocess.Popen(
+            [*self.python, "-P", "-c", _BUILDER],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+            **_no_window(),
+        )
+        self._answers, self._said = queue.Queue(), []
+        threading.Thread(target=_Tracer._read, args=(self.process, self._answers), daemon=True).start()
+        self._hearing = threading.Thread(target=self._hear, args=(self.process, self._said), daemon=True)
+        self._hearing.start()
+        return self.process
+
+    @staticmethod
+    def _hear(process: subprocess.Popen, said: list[str]) -> None:
+        with process.stderr:
+            for line in process.stderr:
+                said.append(line)
+                del said[:-200]
+
+    def build(self, process: subprocess.Popen, script: Path, timeout: float) -> str | None:
+        """``script`` built again by ``process`` (``start``'s): None, or why it failed."""
+        answers = self._answers
+        self._said.clear()
+        try:
+            process.stdin.write(json.dumps(str(script)) + "\n")
+            process.stdin.flush()
+        except (OSError, ValueError):
+            pass  # it ended: its reader says so next
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                line = answers.get(timeout=max(0.0, deadline - time.monotonic()))
+            except queue.Empty:
+                self.stop()
+                return f"the build took longer than {timeout:g} seconds"
+            if line is None:
+                self._hearing.join(timeout=5)
+                self.stop()
+                return _last_said("".join(self._said)) or "the build failed"
+            try:
+                answer = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(answer, dict) and "error" in answer:
+                return None if answer["error"] is None else _last_said(str(answer["error"])) or "the build failed"
+
+    def stop(self) -> None:
+        process, self.process = self.process, None
+        _end(process)
+        if process is not None:
+            try:
+                process.stdin.close()
+            except OSError:
+                pass
+
+
+class _Builds:
+    """The parts built again after a change: one queued request per script, in arrival order. Two lanes, each a warm child
+    process (``_Builder``) tracked by its handle, so closing the service ends the builds running (``stop``): the part on
+    screen has one of its own, and the project's other parts wait for it, so the next edit never waits for the last
+    one's other parts. The status says each batch's scripts by name and their documents by id (``document_of``), and its
+    number (``batch``), by which a page knows of a batch that ended before it was answered."""
+
+    def __init__(self, python: tuple[str, ...]) -> None:
+        # The part on screen's lane, by True, and the others'.
+        self._builders = {True: _Builder(python), False: _Builder(python)}
+        self._queues: dict[bool, dict[str, tuple[int, Path]]] = {True: {}, False: {}}
+        self._shown_building = False
+        # Held while a batch is described, so no reply leaves its documents out.
+        self._describing = threading.Lock()
         self._lock = threading.Lock()
         self._ready = threading.Condition(self._lock)
-        self._queued: dict[str, tuple[int, Path]] = {}
         self._batch = 0
         self._running: subprocess.Popen | None = None
         self._stopped = False
         # Each script queued or building, by its path: how many builds of it are still to finish.
         self._waiting: dict[str, int] = {}
         self.status: dict = {"scripts": [], "documents": [], "done": 0, "error": None}
-        threading.Thread(target=self._work, daemon=True).start()
+        for shown in (True, False):
+            threading.Thread(target=self._work, args=(shown,), daemon=True).start()
 
-    def start(self, scripts: list[Path]) -> None:
+    def warm(self) -> None:
+        """The part on screen's build process started ahead of the first change, so that change does not wait for it."""
         with self._lock:
-            if self._stopped:
-                return
-            scripts = list({str(path.resolve()): path for path in scripts}.values())
-            self._batch += 1
-            self.status = {"scripts": [path.name for path in scripts], "documents": [document_of(path) for path in scripts],
-                           "done": 0, "error": None}
-            for path in scripts:
-                key = str(path.resolve())
-                if key not in self._queued:
-                    self._waiting[key] = self._waiting.get(key, 0) + 1
-                self._queued[key] = (self._batch, path)
-            self._ready.notify()
+            if not self._stopped:
+                try:
+                    self._builders[True].start()
+                except OSError:
+                    pass  # the first build says why
+
+    def start(self, scripts: list[Path], shown: Path | None = None) -> None:
+        """``scripts`` queued, in order. ``shown``: the part on screen, built in its own lane with the scripts here it
+        comes after."""
+        scripts = list({str(path.resolve()): path for path in scripts}.values())
+        keys = [str(path.resolve()) for path in scripts]
+        front = keys.index(str(shown.resolve())) + 1 if shown is not None and str(shown.resolve()) in keys else 0
+        with self._describing:
+            with self._lock:
+                if self._stopped:
+                    return
+                self._batch = batch = self._batch + 1
+                self.status = {"scripts": [path.name for path in scripts], "documents": [], "done": 0, "error": None,
+                               "batch": batch}
+                for index, (key, path) in enumerate(zip(keys, scripts)):
+                    lane = index < front
+                    if self._queues[not lane].pop(key, None) is None and key not in self._queues[lane]:
+                        self._waiting[key] = self._waiting.get(key, 0) + 1
+                    self._queues[lane][key] = (batch, path)
+                self._ready.notify_all()
+            # Read once the builds are asked for: it takes as long as the scripts do to parse.
+            documents = [document_of(path) for path in scripts]
+            with self._lock:
+                if self._batch == batch:
+                    self.status["documents"] = documents
 
     def snapshot(self) -> dict:
-        with self._lock:
+        with self._describing, self._lock:
             return dict(self.status)
 
     def pending(self, script: Path) -> bool:
@@ -546,60 +637,60 @@ class _Builds:
             return self._waiting.get(str(Path(script).resolve()), 0) > 0
 
     def stop(self) -> None:
-        """No more builds, and the one running ended: by the process this service started."""
+        """No more builds, and those running ended: by the processes this service started."""
         with self._lock:
             self._stopped = True
-            for key in self._queued:
-                self._waiting[key] -= 1
-                if self._waiting[key] == 0:
-                    del self._waiting[key]
-            self._queued.clear()
-            self._ready.notify()
-            running, self._running = self._running, None
-        _end(running)
+            for queued in self._queues.values():
+                for key in queued:
+                    self._finished(key)
+                queued.clear()
+            self._ready.notify_all()
+            self._running = None
+        for builder in self._builders.values():
+            builder.stop()
 
-    def _build(self, script: Path) -> str | None:
+    def _finished(self, key: str) -> None:
+        self._waiting[key] -= 1
+        if self._waiting[key] == 0:
+            del self._waiting[key]
+
+    def _build(self, script: Path, shown: bool = False) -> str | None:
         """One part built again: None, or why it failed (the last lines it said)."""
+        builder = self._builders[shown]
         with self._lock:
             if self._stopped:
                 return "the edit service stopped"
             try:
-                process = subprocess.Popen(
-                    [*self.python, "-c", _BUILD, str(script)],
-                    cwd=script.parent,
-                    stdin=subprocess.DEVNULL,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.PIPE,
-                    text=True,
-                    **_no_window(),
-                )
+                self._running = process = builder.start()
             except OSError as failure:
                 return str(failure)
-            self._running = process
         try:
-            _out, said = process.communicate(timeout=BUILD_TIMEOUT)
-        except subprocess.TimeoutExpired:
-            _end(process)
-            return f"the build took longer than {BUILD_TIMEOUT} seconds"
+            return builder.build(process, script, BUILD_TIMEOUT)
         finally:
             with self._lock:
                 if self._running is process:
                     self._running = None
-        return None if process.returncode == 0 else _last_said(said) or "the build failed"
 
-    def _work(self) -> None:
+    def _work(self, shown: bool) -> None:
+        queued = self._queues[shown]
+
+        def due() -> bool:
+            return bool(queued) and (shown or not (self._queues[True] or self._shown_building))
+
         while True:
             with self._ready:
-                self._ready.wait_for(lambda: self._stopped or self._queued)
+                self._ready.wait_for(lambda: self._stopped or due())
                 if self._stopped:
                     return
-                key = next(iter(self._queued))
-                batch, script = self._queued.pop(key)
-            error = self._build(script)
-            with self._lock:
-                self._waiting[key] -= 1
-                if self._waiting[key] == 0:
-                    del self._waiting[key]
+                key = next(iter(queued))
+                batch, script = queued.pop(key)
+                self._shown_building = self._shown_building or shown
+            error = self._build(script, True) if shown else self._build(script)
+            with self._ready:
+                self._finished(key)
+                if shown:
+                    self._shown_building = False
+                    self._ready.notify_all()
                 if batch != self._batch:
                     continue
                 if error:
@@ -643,6 +734,10 @@ class EditService:
 
     def building(self) -> dict:
         return self._builds.snapshot() if self._builds else {"scripts": [], "documents": [], "done": 0, "error": None}
+
+    def pending(self, script: Path) -> bool:
+        """Whether a build of ``script`` is queued or running here."""
+        return self._builds is not None and self._builds.pending(script)
 
     def rebuild(self, root: Path, changed: str) -> dict:
         """Every part that uses ``changed`` (a file relative to ``root``) built again, as after a
@@ -722,6 +817,8 @@ def {function}():
         if script is None:
             return {"ok": False, "reason": "no-script", "error": "This model has no part script beside it."}
         root = project_root(script)
+        if self._builds is not None:
+            self._builds.warm()
         if isinstance(files, dict) and files and all(_hash_inside(root, rel) == digest for rel, digest in files.items()):
             # The part reads as it did, but who made its features may have moved on: a turn ended.
             kept = self._read.get(str(script))
@@ -732,7 +829,10 @@ def {function}():
                                   **({"bar": bar} if bar else {})})
         self._keep_read(script, reply)
         drawing = _drawing_of(root, _drawn(file_ref, script)) if reply.get("ok") else None
-        return {**reply, "root": str(root), "building": self.building(), **({"drawing": drawing} if drawing else {})}
+        # A part's own assemblies; an assembly is in front already, so it is asked for none.
+        placed = assemblies_of(root, script) if reply.get("ok") and not reply.get("components") else []
+        return {**reply, "root": str(root), "building": self.building(), **({"drawing": drawing} if drawing else {}),
+                **({"assemblies": placed} if placed else {})}
 
     def change(self, payload: dict) -> dict:
         """One number changed in the part's source, or a command's line written, then the parts
@@ -751,14 +851,22 @@ def {function}():
         if isinstance(payload.get("drawing"), dict):
             return {**self.drawing(root, script, _drawn(payload["file"], script), payload["drawing"]), "root": str(root), "building": self.building()}
         request = {key: payload[key] for key in _CHANGE_KEYS if key in payload}
+        # A number typed stands once it is written, so its part builds while the tree is read again. Any other change may
+        # still be put back (a feature that fails its check), and builds once the tracer has kept it.
+        started: list[str] = []
+
+        def written(changed: str) -> None:
+            started.append(changed)
+            self._builds.start(dependents(root, changed), script)
+
         reply = self._tracer.ask({**request, "script": str(script), "root": str(root), "op": "edit", "mesh": False,
-                                  **_project_units(root)})
+                                  **_project_units(root)}, on_written=written if self._builds is not None else None)
         made = reply.get("change") if reply.get("ok") else None
         if isinstance(made, dict):
             self._note(root, request, made, reply)
         self._keep_read(script, reply)
-        if isinstance(made, dict) and made.get("build", True) and self._builds is not None:
-            self._builds.start(dependents(root, made["file"]))
+        if isinstance(made, dict) and made.get("build", True) and self._builds is not None and not started:
+            self._builds.start(dependents(root, made["file"]), script)
         return {**reply, "root": str(root), "building": self.building()}
 
     def _keep_read(self, script: Path, reply: dict) -> None:

@@ -5,10 +5,12 @@ from __future__ import annotations
 
 import math
 import unittest
+from unittest import mock
 
 import build123d as B
 
 from cad.sketch import Sketch, SketchError
+from cad.sketch.solved import SOLVED
 
 
 def plate(length=70.0, width=25.0, hole=8.0):
@@ -33,6 +35,30 @@ class Solving(unittest.TestCase):
         self.assertAlmostEqual(right.end.y, 25.0, places=6)
         self.assertAlmostEqual(circle.radius, 4.0, places=6)
         self.assertAlmostEqual(circle.center.x, 35.0, places=6)
+
+    def test_a_sketch_made_again_takes_the_answer_it_was_solved_to(self):
+        def drawn(length):
+            s, *_ = plate(length=length)
+            s.length(s.curves[0], length)  # said twice: redundant, and named so
+            s.distance(s.curves[0].start, s.curves[0].end, 1, driven=True)
+            return s
+
+        def answer(s):
+            solution = s.solve()
+            return ([(p.x, p.y) for p in s.points], [c.radius for c in s.curves if hasattr(c, "literal")],
+                    [r.measured for r in s.relations], solution.status, solution.dof,
+                    [r.name for r in solution.redundant], solution.movable)
+
+        SOLVED._answers.clear()
+        first = drawn(71.5)
+        worked_out = answer(first)
+        self.assertEqual(worked_out[3], "Over defined")
+        with mock.patch("cad.sketch.solver.least_squares", side_effect=AssertionError("solved again")):
+            again = drawn(71.5)
+            self.assertEqual(answer(again), worked_out)
+            self.assertIs(again.solve().redundant[0], again.relations[[r.name for r in again.relations].index(worked_out[5][0])])
+            with self.assertRaisesRegex(AssertionError, "solved again"):
+                drawn(72.5).solve()
 
     def test_a_changed_size_moves_what_depends_on_it(self):
         s, *_, circle = plate(length=90.0)
