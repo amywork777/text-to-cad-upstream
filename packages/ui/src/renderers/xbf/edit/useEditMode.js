@@ -267,7 +267,8 @@ export function useEditMode({ client, file, active, reading = true }) {
       return;
     }
     files.current = reply.files || null;
-    setState(reply);
+    // A change's answer says nothing of the part's drawing or the assemblies it is in: they stay as last read.
+    setState(current => (reply.change && current ? { drawing: current.drawing, assemblies: current.assemblies, ...reply } : reply));
     if ("bar" in reply) setBar(reply.bar);
     setStatus("ready");
     readError.current = "";
@@ -890,11 +891,12 @@ export function useEditMode({ client, file, active, reading = true }) {
   // (`change` with `build`), asked after while it builds for as long as a build may take. A part opened as its STEP is shown
   // by it, as the STEP is only what an export wrote once. Null where it did not build (the error says why in the one
   // phrase), the view went or the file moved on meanwhile.
-  const builtModel = useCallback(async () => {
+  // `of`: another of the project's models, by its script (the assembly a part is in), in place of this one.
+  const builtModel = useCallback(async (of = file) => {
     if (!supported || !file) return null;
     let asked = false;
     for (let polls = 0; polls < ADOPT_POLLS; polls += 1) {
-      const probe = await client.editState(file, null, { probe: true });
+      const probe = await client.editState(of, null, { probe: true });
       if (!mounted.current || fileRef.current !== file) return null;
       const found = probe?.editable ? modelOf(probe) : null;
       if (!found) return null;
@@ -904,7 +906,7 @@ export function useEditMode({ client, file, active, reading = true }) {
       }
       if (!found.building) {
         if (asked) { setError(didNotBuild(probe.partError || "")); return null; }
-        const reply = await client.editChange({ file, build: true });
+        const reply = await client.editChange({ file: of, build: true });
         if (!mounted.current || fileRef.current !== file) return null;
         if (!reply?.ok) { setError(didNotBuild(reply?.error || "")); return null; }
         asked = true;

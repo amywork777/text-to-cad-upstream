@@ -303,6 +303,14 @@ def dependents(root: Path, changed: str) -> list[Path]:
     return sorted(parts, key=lambda path: ("assembl" in str(path).lower(), str(path)))
 
 
+def assemblies_of(root: Path, script: Path) -> list[dict]:
+    """The project's assemblies that place the part ``script`` makes, for the Assemble workspace: each one's title
+    and its script. An assembly is a model kept under an assemblies folder, as ``dependents`` orders them."""
+    script = script.resolve()
+    return [{"title": path.stem.replace("_", " ").capitalize(), "script": str(path)} for path in dependents(root, _relative(root, script))
+            if path != script and "assembl" in _relative(root, path).lower()]
+
+
 def _hash_inside(root: Path, rel: str) -> str | None:
     """A project file's hash as the tracer records it, for a file inside the project only."""
     try:
@@ -821,7 +829,10 @@ def {function}():
                                   **({"bar": bar} if bar else {})})
         self._keep_read(script, reply)
         drawing = _drawing_of(root, _drawn(file_ref, script)) if reply.get("ok") else None
-        return {**reply, "root": str(root), "building": self.building(), **({"drawing": drawing} if drawing else {})}
+        # A part's own assemblies; an assembly is in front already, so it is asked for none.
+        placed = assemblies_of(root, script) if reply.get("ok") and not reply.get("components") else []
+        return {**reply, "root": str(root), "building": self.building(), **({"drawing": drawing} if drawing else {}),
+                **({"assemblies": placed} if placed else {})}
 
     def change(self, payload: dict) -> dict:
         """One number changed in the part's source, or a command's line written, then the parts

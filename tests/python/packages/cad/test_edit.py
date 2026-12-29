@@ -224,6 +224,14 @@ class EditService(unittest.TestCase):
         # The project's brief names its units; a part read on its own would guess millimetres.
         self.assertEqual(state["units"], "in")
 
+    def test_a_part_names_the_assemblies_that_place_it_and_an_assembly_names_none(self):
+        root = project(STACK, hidden=True)
+        self.addCleanup(shutil.rmtree, root.parent.parent, True)
+        stack = (root / "assemblies" / "stack.py").resolve()
+        plate = next(root.rglob("plate.py"))
+        self.assertEqual(self.service.state(str(plate))["assemblies"], [{"title": "Stack", "script": str(stack)}])
+        self.assertNotIn("assemblies", self.service.state(str(stack)))
+
     def test_a_model_built_outside_the_folder_read_says_why(self):
         root = project(STACK, hidden=True, git=False)
         self.addCleanup(shutil.rmtree, root.parent.parent, True)
