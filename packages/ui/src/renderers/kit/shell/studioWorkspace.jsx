@@ -8,6 +8,7 @@ import { cn } from "@cad/ui/utils";
 import { WORKSPACE_DOCK_CLASS } from "../../../lib/workspaceSurface.js";
 import { DOCK_PANEL_HEAD_CLASS } from "../tools/DockedToolPanel.jsx";
 import { modelUpdateStatus, ViewUpdateStatus } from "../status/ViewUpdateStatus.jsx";
+import { useNarrowEditor } from "./editorMode.js";
 import { VIEWPORT_INSET_PX, VIEWPORT_STACK_BOTTOM } from "./viewportLayout.js";
 
 const INSET = `${VIEWPORT_INSET_PX}px`;
@@ -39,6 +40,9 @@ const BESIDE_DIALOG_CLASS = Object.freeze({
   navigator: "[&_[data-cad-tool-groups]]:left-[calc(31.75rem+16px)]! @max-xl/cad-viewport:[&_[data-cad-tool-groups]]:left-[calc(18rem+16px)]!",
   alone: "[&_[data-cad-tool-groups]]:left-[calc(18rem+16px)]!" });
 const PAST_NAVIGATOR_COLUMN_CLASS = "[&_[data-cad-tool-groups]]:left-[calc(16rem+8px)]! @max-xl/cad-viewport:[&_[data-cad-tool-groups]]:left-2!";
+// Quick Edit's row is centred by the frame across the whole view: beside the design tree's column it is centred in the
+// room the model has, so the box never lies over the tree.
+const QUICK_EDIT_PAST_NAVIGATOR_CLASS = "@xl/cad-viewport:[&_[data-quick-edit-row]]:left-[calc(50%+8rem)]! @xl/cad-viewport:[&_[data-quick-edit-row]]:max-w-[calc(100%-16rem-1rem)]";
 // The strip's column and the Display card stand in the frame's top layer (`data-view-top-layer`), over the stage, so
 // they start an inset under the toolbar by its height, written on the frame's root, never over the ribbon.
 const UNDER_TOOLBAR_CLASS = "[&_[data-cad-tool-groups]]:top-[calc(var(--cad-workspace-top,0px)+8px)]! [&_[data-display-settings-dock]]:top-[calc(var(--cad-workspace-top,0px)+8px)]!";
@@ -147,8 +151,13 @@ export function useStudioWorkspace({ ribbon, leftDock, bottomDock, dialogPlace, 
   const editFrame = !toolsHidden && !previewing;
   // The workspace, over the canvas while the tools are up, and for its fade as Simple view takes its place.
   const workspace = useWorkspaceChrome(ribbon || leftDock || bottomDock || dialogPlace ? { ribbon, leftDock, bottomDock, dialogPlace } : null, editFrame);
-  // The design tree folded to its title, as long as the frame is up.
-  const [navigatorFolded, setNavigatorFolded] = useState(false);
+  // The design tree open or put away, as last pressed in each layout: open at first in the wide one, where it folds to its
+  // title; put away at first in the narrow one (`editorMode.js`), where the toolbar's Tree button brings it out.
+  const narrow = useNarrowEditor();
+  const [treePressed, setTreePressed] = useState({});
+  const layoutName = narrow ? "narrow" : "wide";
+  const navigatorFolded = !(treePressed[layoutName] ?? !narrow);
+  const toggleNavigator = () => setTreePressed(pressed => ({ ...pressed, [layoutName]: navigatorFolded }));
   // The canvas starts past the design tree's column. Through a load the tools are away and the room is kept, so
   // the model is framed as it will stay; Simple view, Preview and a compact view have the whole view.
   const pastNavigator = Boolean(leftDock) && !navigatorFolded && !previewing && !compact && !failed;
@@ -183,16 +192,16 @@ export function useStudioWorkspace({ ribbon, leftDock, bottomDock, dialogPlace, 
   }, [toolbarUp, frame.hostRef]);
   const measureColumn = useRef(null);
   usePastNavigator(frame.hostRef, navigatorUp && !mobile, [toolbarUp, navigatorFolded, pastNavigator, Boolean(references)], measureColumn);
-  // Quick Edit's bar centres on the room past the design tree docked full height (`data-cad-dock-full`, which the
-  // frame's measure keeps it clear of, `ViewFrame.jsx`): measured again as the tree comes, goes or folds.
+  // The frame's measure of what stands at the top and of Quick Edit's row, again as the tree comes, goes or folds.
   useLayoutEffect(() => { measureColumn.current?.(); }, [navigatorUp, navigatorFolded, toolbarUp]);
   // What the toolbar is handed of the view while it is up: the view catching up, said beside the part's build status.
   const viewUpdateStatus = frame.loading.updating && !frame.viewUpdate.status.error ? modelUpdateStatus(frame.loading.progress) : frame.viewUpdate.status;
   const toolbarView = toolbarUp ? {
-    status: failed ? null : <ViewUpdateStatus status={viewUpdateStatus} onRetry={frame.viewUpdate.retry} className="text-tiny" />
+    status: failed ? null : <ViewUpdateStatus status={viewUpdateStatus} onRetry={frame.viewUpdate.retry} className="text-tiny" />,
+    tree: leftDock ? { shown: !navigatorFolded, toggle: toggleNavigator } : null
   } : null;
   // The top column's left while the workspace is up: past an open dialog, or past the design tree's column.
-  const columnClass = besideDialog ? BESIDE_DIALOG_CLASS[workspace.chrome.leftDock ? "navigator" : "alone"] : pastNavigator && PAST_NAVIGATOR_COLUMN_CLASS;
+  const columnClass = besideDialog ? BESIDE_DIALOG_CLASS[workspace.chrome.leftDock && !(narrow && navigatorFolded) ? "navigator" : "alone"] : pastNavigator && PAST_NAVIGATOR_COLUMN_CLASS;
   // The workspace, over the view: the toolbar across the top, the design tree's column at the left under it
   // (folded, its title alone over the canvas, what it holds kept), the open command's dialog beside it, and the
   // timeline along the bottom to the cube. The top-right stays Quick Edit's and the bottom corner the cube's.
@@ -205,9 +214,11 @@ export function useStudioWorkspace({ ribbon, leftDock, bottomDock, dialogPlace, 
     </div> : null}
     {workspace.chrome.leftDock ? <aside aria-label="FeatureManager design tree" data-cad-dock="navigator" style={NAVIGATOR_POSITION}
       data-cad-dock-full={navigatorFolded ? undefined : ""}
-      className={cn(WORKSPACE_DOCK_CLASS, NAVIGATOR_QUIET_CHECKS_CLASS, "pointer-events-auto absolute left-0 flex w-[16rem] flex-col overflow-hidden @max-xl/cad-viewport:hidden",
+      className={cn(WORKSPACE_DOCK_CLASS, NAVIGATOR_QUIET_CHECKS_CLASS, "pointer-events-auto absolute left-0 flex w-[16rem] flex-col overflow-hidden",
+        // Put away in the narrow layout it is gone whole; there it is asked for, so it shows however small the view is.
+        narrow ? navigatorFolded && "hidden" : "@max-xl/cad-viewport:hidden",
         navigatorFolded ? "border-b" : "bottom-0")}>
-      <button type="button" aria-expanded={!navigatorFolded} onClick={() => setNavigatorFolded(folded => !folded)}
+      <button type="button" aria-expanded={!navigatorFolded} onClick={toggleNavigator}
         className={cn(DOCK_PANEL_HEAD_CLASS, "pr-2 hover:bg-cad-ws-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/45")}>
         <span className="min-w-0 flex-1 truncate">FeatureManager</span>
         <ChevronDown className={cn("size-3 shrink-0 text-muted-foreground", navigatorFolded && "-rotate-90")} aria-hidden="true" />
@@ -216,7 +227,7 @@ export function useStudioWorkspace({ ribbon, leftDock, bottomDock, dialogPlace, 
     </aside> : null}
     {workspace.chrome.dialogPlace ? <div ref={workspace.chrome.dialogPlace} data-cad-command-card-place="" style={DIALOG_PLACE_POSITION}
       className={cn("pointer-events-none absolute flex w-72 max-w-[calc(100%-1rem)] flex-col items-stretch",
-        workspace.chrome.leftDock ? "left-[calc(16rem+0.5rem)] @max-xl/cad-viewport:left-2" : "left-2")} /> : null}
+        workspace.chrome.leftDock && !(narrow && navigatorFolded) ? "left-[calc(16rem+0.5rem)] @max-xl/cad-viewport:left-2" : "left-2")} /> : null}
     {workspace.chrome.bottomDock ? <div className={cn("pointer-events-auto absolute inset-x-0 bottom-0", pastNavigator && PAST_NAVIGATOR_CLASS)} data-cad-dock="timeline" >
       {workspace.chrome.bottomDock}
     </div> : null}
@@ -227,7 +238,7 @@ export function useStudioWorkspace({ ribbon, leftDock, bottomDock, dialogPlace, 
     holdsPanel: Boolean(leftDock && editFrame),
     // Under the workspace's toolbar, the strip, the top-right and Preview's bar start below it.
     top: toolbarUp ? WORKSPACE_TOP : undefined,
-    frameClass: cn(columnClass, toolbarUp && UNDER_TOOLBAR_CLASS),
+    frameClass: cn(columnClass, pastNavigator && QUICK_EDIT_PAST_NAVIGATOR_CLASS, toolbarUp && UNDER_TOOLBAR_CLASS),
     measureRef: measureColumn,
     layer,
     canvasClass: pastNavigator && PAST_NAVIGATOR_CLASS,

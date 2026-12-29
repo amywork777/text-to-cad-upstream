@@ -15,6 +15,7 @@ vi.mock('../../../../dist/renderers/kit/shell/ShellViewport.js', () => ({
       : null}</div>;
   }),
 }));
+import { editorModeHost } from '../../../../dist/renderers/kit/shell/editorMode.js';
 import HarnessRenderer from '../../../../dist/renderers/shell-harness/HarnessRenderer.js';
 import { ViewerHostContext } from '../../../../dist/host/context.js';
 import { testHost } from '../../../../dist/host/testing/host.js';
@@ -380,4 +381,23 @@ it("mounts the renderer's icon sprite once in the frame, with the workspace up a
   expect([sprites(), Boolean(screen.getByRole('toolbar', { name: 'Design' }))]).toEqual([[true], true]);
   show({ iconSprite: sprite });
   expect([sprites(), tool('Select').getAttribute('aria-pressed')]).toEqual([[true], 'true']);
+});
+
+it("puts the design tree away in the narrow layout until the toolbar's Tree button brings it out, and keeps each layout's own choice", () => {
+  const WITH_TREE = { ...WORKSPACE, ribbon: (_tools: unknown[], view: { tree?: { shown: boolean, toggle: () => void } | null } | null) =>
+    <div role="toolbar" aria-label="Design"><button type="button" aria-pressed={view?.tree?.shown} onClick={view?.tree?.toggle}>Tree</button></div> };
+  act(() => editorModeHost.set('narrow'));
+  shell(WITH_TREE);
+  const pressed = () => screen.getByRole('button', { name: 'Tree' }).getAttribute('aria-pressed');
+  const away = () => dock('navigator')!.classList.contains('hidden');
+  expect([away(), pressed()]).toEqual([true, 'false']);
+  fireEvent.click(screen.getByRole('button', { name: 'Tree' }));
+  expect([away(), pressed()]).toEqual([false, 'true']);
+  // The wide layout opens on its tree; narrow again, it is as it was left there.
+  fireEvent.click(screen.getByRole('button', { name: 'Tree' }));
+  act(() => editorModeHost.set('full'));
+  expect([away(), pressed()]).toEqual([false, 'true']);
+  act(() => editorModeHost.set('narrow'));
+  expect([away(), pressed()]).toEqual([true, 'false']);
+  act(() => editorModeHost.set('auto'));
 });

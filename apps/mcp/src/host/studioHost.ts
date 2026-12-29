@@ -2,7 +2,7 @@
 // of a CAD view and hears from it, over the `studio/*` methods and host-context keys. Jake's files
 // call it from one place each: `App.tsx` (`useStudioHost`) and `ModelView.tsx` (`useStudioFiles`).
 import { useEffect, useMemo } from 'react';
-import { editLayoutHost, focusHost, gridHost, selectHost, studioNames, viewerControlsHost, workingHost, type TabStore } from '@cad/ui/tab-store';
+import { editLayoutHost, editorModeHost, focusHost, gridHost, selectHost, studioNames, viewerControlsHost, workingHost, type TabStore } from '@cad/ui/tab-store';
 import type { Bridge, HostContext } from './bridge';
 
 /** The view's bridging of Studio's workspace: its layout, what the part on screen allows, and a script line to select. */
@@ -15,6 +15,9 @@ export function useStudioHost(bridge: Bridge, context: HostContext, tabStore: Ta
     editLayoutHost.set(true);
     tabStore.settings.update({ editLayout: hostLayout });
   }, [hostLayout, tabStore]);
+  // How wide the CAD tools are laid out (`studio/editorMode`: auto, narrow or full): the ribbon and the design tree take it.
+  const hostMode = (context as Record<string, unknown>)['studio/editorMode'];
+  useEffect(() => { editorModeHost.set(hostMode); }, [hostMode]);
   // Its switch shows and holds as the navbar's would: the host that asks for it (`studioEditState`)
   // hears what the part on screen allows, now and at each change (`editLayoutHost`), and how many
   // builds CAD mode saw end, to list the parts they built.
