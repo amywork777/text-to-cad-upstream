@@ -54,7 +54,7 @@ const TAB_ROW_BUTTON_CLASS = "size-7 rounded-control hover:bg-cad-ws-hover";
 // A tab: its name as it is written, the one in front underlined.
 const TAB_CLASS = "flex items-center border-b-2 border-transparent px-2.5 text-xs leading-none text-foreground/75 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45";
 // A group's title under its buttons; where it is the group's menu it is a button too.
-const TITLE_CLASS = "py-0.5 text-tiny leading-3 text-muted-foreground";
+const TITLE_CLASS = "whitespace-nowrap py-0.5 text-tiny leading-3 text-muted-foreground";
 // The title's band: a rule the width of the group, meeting the divider, the title centered under it, so it names the whole group and not the button over it.
 const TITLE_BAND_CLASS = "flex w-full justify-center border-t border-border px-1.5 py-0.5";
 // The same rule on across the row past the last group, 20px up being the band under it, so it never stops short.
