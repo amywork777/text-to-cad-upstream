@@ -719,9 +719,10 @@ function XbfSurface({ view, data }) {
   }, [scene]);
 
   // ---- Studio's CAD mode: the part's script modeled by hand (`edit/xbfCadSurface.jsx`) -----------
+  const enterPreview = useCallback(() => shellRef.current?.setPreviewing(true), []);
   const cad = useXbfCadSurface(cadState, { view, document, scene, tree, assembly, loading: loaded.busy && !scene, updating: loaded.busy && Boolean(scene),
     revision: loaded.revision, selectedElementIds, setChosen, facts, toolMode, previewing, ensureSelect, setSelectFilter, viewportRef, lookAt,
-    pickAt: pickAtClient, isolatedIds, error: loaded.error, ownChips });
+    pickAt: pickAtClient, onRender: enterPreview, isolatedIds, error: loaded.error, ownChips });
   const chips = cad.chips;
   // A pick under Explode or Clip takes Select up, as a STEP's does; while CAD mode's sketch is edited the presses are its.
   const picking = !previewing && Boolean(scene) && toolMode === XBF_TOOL.SELECT && cad.modelPicks;

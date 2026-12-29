@@ -7,6 +7,7 @@
  * next message, keep their own names. The file and its exports keep the name they were made with.
  */
 import { errorWords, treeFeatures } from "./editMode.js";
+import { workspaceTabIds } from "./workspaces.js";
 
 /** A modeling command as SolidWorks' CommandManager names it. A Boss/Base's dialog switches to its
  * Cut, carrying what was typed (`booleanOf`). */
@@ -53,15 +54,13 @@ export const SOLID_GROUPS = Object.freeze([
 const TAB_TITLES = Object.freeze({ solid: "Features", sketch: "Sketch", inspect: "Evaluate", assemble: "Assembly", drafting: "Drawing" });
 
 /**
- * The toolbar's tabs, in order, each `{ id, title }`: Solid, Sketch and Inspect for a part; for an
- * assembly (`assembly`) Assemble first, then Inspect, as SolidWorks' assembly CommandManager opens on
- * Assembly: its parts are modeled each on its own, so a Features or Sketch tab there would hold only
- * commands that cannot run. Drafting where a drawing's sheet has commands to offer (`drawing`). While
- * a sketch is edited (`sketching`) its task environment has the Sketch tab alone.
+ * The toolbar's tabs in the workspace in front (`workspaces.js`), in order, each `{ id, title }`: Features, Sketch and
+ * Evaluate in Design; Assembly first, then Evaluate, in Assemble, as SolidWorks' assembly CommandManager opens on
+ * Assembly: its parts are modeled each on its own, so a Features or Sketch tab there would hold only commands that
+ * cannot run; Drawing alone in Drawing. While a sketch is edited (`sketching`) its task environment has the Sketch tab alone.
  */
-export function workspaceTabs({ assembly = false, sketching = false, drawing = false } = {}) {
-  const ids = sketching ? ["sketch"] : [...(assembly ? ["assemble", "inspect"] : ["solid", "sketch", "inspect"]), ...(drawing ? ["drafting"] : [])];
-  return ids.map(id => ({ id, title: TAB_TITLES[id] }));
+export function workspaceTabs({ workspace = "design", sketching = false } = {}) {
+  return (sketching ? ["sketch"] : workspaceTabIds(workspace)).map(id => ({ id, title: TAB_TITLES[id] }));
 }
 
 // A feature's kind as SolidWorks' design tree names it; a kind not here keeps the engine's (Boss-Extrude, Fillet).
