@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPromptContext, textPart } from "@cad/core/prompt";
 import { useViewerHost } from "../../../host/context.js";
+import { editSent } from "../versionPace.js";
 import {
   changeNote,
   changesSince,
@@ -372,6 +373,7 @@ export function useEditMode({ client, file, active, reading = true }) {
     try {
       // Every change is made where the rollback bar is, unless the request says where.
       const placed = "bar" in request || !barRef.current ? request : { ...request, bar: { before: barRef.current.before } };
+      editSent();
       const reply = await client.editChange({ ...placed, file, files: files.current || undefined });
       if (reply.choose) { setChoice({ request, options: reply.choose }); return reply; }
       if (!reply.ok) {
