@@ -262,6 +262,7 @@ packages/ui/src/renderers/unboundIdentifiers.test.js
 packages/ui/src/renderers/xbf/XbfModelTree.jsx
 packages/ui/src/renderers/xbf/XbfRenderer.jsx
 packages/ui/src/renderers/xbf/XbfSelectionModes.jsx
+packages/ui/src/renderers/xbf/useXbfScene.js
 packages/ui/src/renderers/xbf/xbfChips.jsx
 packages/ui/src/renderers/xbf/xbfMenuItems.js
 packages/ui/src/renderers/xbf/xbfViewSlices.js

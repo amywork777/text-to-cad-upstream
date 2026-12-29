@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { isAbortError } from "@cad/core/lib/renderAssetClient.js";
 import { loadXbfDocument, waitForXbfVersion } from "@cad/core/lib/xbf/xbfDocument.js";
 import { createXbfScene } from "@cad/core/lib/xbf/xbfScene.js";
+import { landsWithinPace } from "./versionPace.js";
 
 const SERVING = Object.freeze({ phase: "read", label: "Opening document", done: 0, total: 0, determinate: false });
 
@@ -143,7 +144,7 @@ export function useXbfScene({ client, file, preview = null }) {
             }
             if (answer.version && answer.version !== document.version) { noticed = performance.now(); break; }
             const early = VERSION_PACE_MS - (performance.now() - asked);
-            if (early > 0) await pause(early, signal);
+            if (early > 0 && await landsWithinPace(served, document.version, early, { signal, pause })) { noticed = performance.now(); break; }
           } catch (error) {
             if (signal.aborted || isAbortError(error)) throw error;
             // The engine went away (it was stopped, or a newer installation retired it): ask for it
