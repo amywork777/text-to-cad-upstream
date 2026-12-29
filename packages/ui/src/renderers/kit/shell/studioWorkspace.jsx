@@ -42,7 +42,8 @@ const BESIDE_DIALOG_CLASS = Object.freeze({
 const PAST_NAVIGATOR_COLUMN_CLASS = "[&_[data-cad-tool-groups]]:left-[calc(16rem+8px)]! @max-xl/cad-viewport:[&_[data-cad-tool-groups]]:left-2!";
 // Quick Edit's row is centred by the frame across the whole view: beside the design tree's column it is centred in the
 // room the model has, so the box never lies over the tree.
-const QUICK_EDIT_PAST_NAVIGATOR_CLASS = "@xl/cad-viewport:[&_[data-quick-edit-row]]:left-[calc(50%+8rem)]! @xl/cad-viewport:[&_[data-quick-edit-row]]:max-w-[calc(100%-16rem-1rem)]";
+// By the page's width: the row stands outside the stage the `cad-viewport` container measures.
+const QUICK_EDIT_PAST_NAVIGATOR_CLASS = "min-[36rem]:[&_[data-quick-edit-row]]:left-[calc(50%+8rem)]! min-[36rem]:[&_[data-quick-edit-row]]:max-w-[calc(100%-17rem)]";
 // The strip's column and the Display card stand in the frame's top layer (`data-view-top-layer`), over the stage, so
 // they start an inset under the toolbar by its height, written on the frame's root, never over the ribbon.
 const UNDER_TOOLBAR_CLASS = "[&_[data-cad-tool-groups]]:top-[calc(var(--cad-workspace-top,0px)+8px)]! [&_[data-display-settings-dock]]:top-[calc(var(--cad-workspace-top,0px)+8px)]!";
