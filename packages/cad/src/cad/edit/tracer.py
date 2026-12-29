@@ -2387,6 +2387,14 @@ def _solve(expr, leaf, target):
     raise RuntimeError("That value cannot be reached by changing this number.")
 
 
+def _say_written(request, rel):
+    """The edit service told that ``rel`` is written and stands, before the part is read again: it builds the part
+    meanwhile (``service.EditService.change``)."""
+    if SERVING:
+        sys.stdout.write(json.dumps({"id": request.get("id"), "written": rel}) + "\n")
+        sys.stdout.flush()
+
+
 # What a change request may change; one with none of them only moves the rollback bar. A preview
 # changes nothing, but is not a move of the bar either.
 _CHANGES = ("command", "preview", "mass", "draft_check", "interference", "parameter", "rename", "appearance", "mate", "compare", "splice", "sketch", "remove", "suppress", "reorder", "literal", "dimension",
@@ -2484,6 +2492,7 @@ def edit(request):
         text = literal_text(round(value, 6), literal["text"])
         _write_literal(literal, text, files.get(literal["file"]))
         change = {"literal": literal["id"], "name": literal["name"] or literal["text"], "file": literal["file"], "line": literal["line"], "from": literal["text"], "to": text, "was": literal["value"]}
+    _say_written(request, change["file"])
     traced = trace(request)
     traced["change"] = change
     return traced
@@ -4938,8 +4947,14 @@ def handle(request):
         return {"ok": False, "error": str(error), "detail": traceback.format_exc(limit=4)}
 
 
+SERVING = False
+"""Whether this process answers the edit service line by line (``--serve``)."""
+
+
 def main():
+    global SERVING
     if "--serve" in sys.argv:
+        SERVING = True
         from cad.edit.service import end_with_parent, never_start_engine
 
         end_with_parent()

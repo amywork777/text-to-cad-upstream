@@ -36,9 +36,18 @@ def stale_script(model: dict | None) -> Path | None:
     return Path(script) if now is not None and now != built else None
 
 
-def refresh(ident: str, held: Callable[[str], tuple] | None = None, build: Callable[[Path], None] | None = None) -> bool:
+def _pending(script: Path) -> bool:
+    """Whether the edit service is already building ``script``: a hand edit's own build."""
+    from cad.edit.service import shared_service
+
+    return shared_service().pending(script)
+
+
+def refresh(ident: str, held: Callable[[str], tuple] | None = None, build: Callable[[Path], None] | None = None,
+            pending: Callable[[Path], bool] | None = None) -> bool:
     """Has the model ``ident``'s part built again where its script changed since its build; True where a build
-    was asked for now. ``held`` (``model_catalog.held``) and ``build`` (the edit service's) are a test's to
+    was asked for now. One the edit service is building already is left to it, and looked at again on the next
+    wait. ``held`` (``model_catalog.held``), ``build`` and ``pending`` (the edit service's) are a test's to
     replace. Never raises: a page's wait is answered whatever happens here."""
     if not _studio():
         return False
@@ -49,7 +58,7 @@ def refresh(ident: str, held: Callable[[str], tuple] | None = None, build: Calla
             held = held_model
         model, _why, _state = held(ident)
         script = stale_script(model)
-        if script is None:
+        if script is None or (pending or _pending)(script):
             return False
         from cad.engine.identity import fingerprint
 

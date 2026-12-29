@@ -69,6 +69,23 @@ it('a part reads as its sizes and history, a change applies at once and the agen
   expect(result.current.canRedo).toBe(true);
 });
 
+it('counts a build that ended before its change was answered, and no build twice', async () => {
+  const viewer = server();
+  let batch = 0;
+  const building = () => ({ scripts: batch ? ['plate.py'] : [], done: batch ? 1 : 0, error: null, batch });
+  const answer = viewer.client.editChange.getMockImplementation()!;
+  viewer.client.editState.mockImplementation(async (_file, _files, options) => (options?.probe ? { ok: true, editable: true } : { ...read(viewer.width()), building: building() }) as never);
+  viewer.client.editChange.mockImplementation(async change => { batch += 1; return { ...await answer(change), building: building() }; });
+  const { result } = renderHook(() => useEditMode({ client: viewer.client, file: FILE, resource: RESOURCE, active: true }),
+    { wrapper: hostWith(() => Promise.resolve()) });
+  await waitFor(() => expect(result.current.status).toBe('ready'));
+  expect(result.current.builds).toBe(0);
+  await act(async () => { await result.current.change({ literal: 'sizes.py:2:8', text: '25' }); });
+  expect(result.current.builds).toBe(1);
+  await act(async () => { await result.current.change({ literal: 'sizes.py:2:8', text: '30' }); });
+  expect(result.current.builds).toBe(2);
+});
+
 it('a read that finds the part as it was takes who made its features as it is now', async () => {
   vi.useFakeTimers();
   try {

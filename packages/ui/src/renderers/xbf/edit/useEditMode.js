@@ -103,6 +103,8 @@ export function useEditMode({ client, file, active, reading = true }) {
   // How many builds of the edit service's this view saw end, a change's or `builtModel`'s: each is a part Studio lists anew.
   const [builds, setBuilds] = useState(0);
   const buildRunning = useRef(false);
+  // The last batch of builds heard of (null before the first reply), to tell one that ended before its change was answered.
+  const buildBatch = useRef(null);
   // The profile an error is about, when the agent can redraw it as a sketch.
   const [redraw, setRedraw] = useState(null);
   // SolidWorks' Confirm Delete, open: the feature asked to go and its child features, which go with it on OK.
@@ -205,18 +207,23 @@ export function useEditMode({ client, file, active, reading = true }) {
     setImported(null);
     setModel(null);
     buildRunning.current = false;
+    buildBatch.current = null;
     probed.current = "";
     inflight.current = null;
     setStatus(supported && file ? "probing" : "none");
   }, [file, supported]);
 
   // A build the edit service runs, followed through the replies that say it: one seen running and then seen ended without an
-  // error is counted (`builds`).
+  // error is counted (`builds`), and so is one a change started that had ended when the change was answered (a new `batch`).
   const watchBuild = useCallback(building => {
-    const scripts = Array.isArray(building?.scripts) ? building.scripts.length : 0;
+    if (!building) return;
+    const scripts = Array.isArray(building.scripts) ? building.scripts.length : 0;
+    const batch = building.batch ?? 0;
+    const unseen = buildBatch.current !== null && batch > buildBatch.current;
+    buildBatch.current = batch;
     if (!scripts) return;
     if ((building.done || 0) < scripts) { buildRunning.current = true; return; }
-    if (!buildRunning.current) return;
+    if (!buildRunning.current && !unseen) return;
     buildRunning.current = false;
     if (!building.error) setBuilds(count => count + 1);
   }, []);
