@@ -2075,7 +2075,7 @@ def _components(steps):
             key = (frames[-1]["file"], Path(step["path"]).stem)
             read[key] = step["path"]
             groups.setdefault(key, []).append(step)
-        elif not frames or step["op"] != "move":  # placing a part is the assembly's, and no part's
+        elif not frames or step["op"] not in ("move", "plane"):  # placing a part, and a plane to mate it to, is the assembly's, and no part's
             return []
     if len(groups) < 2 or not all(key in read or _is_model(*key) for key in groups):
         return []

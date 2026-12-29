@@ -819,6 +819,25 @@ class ModelsOfTheEngine(unittest.TestCase):
                           ("post", model_id(self.root / "post.py", "post"), None)])
         self.assertEqual([feature["kind"] for feature in state["components"][0]["features"]], ["Boss-Extrude", "Hole"])
 
+    def test_an_assembly_with_a_datum_plane_of_its_own_is_still_its_parts(self):
+        rig = self.root / "plane_rig.py"
+        self.addCleanup(rig.unlink, True)
+        rig.write_text(textwrap.dedent("""
+            from build123d import Compound, Plane
+            from cad import model
+            from plate import plate
+            from post import post
+
+            @model
+            def plane_rig():
+                body = plate().shape
+                seat = Plane(body.faces().sort_by()[-1]).offset(2)
+                return Compound(children=[body, seat.location * post().shape], label="plane_rig")
+        """), encoding="utf-8")
+        state = self.service.state(str(rig))
+        self.assertTrue(state["ok"], state.get("error"))
+        self.assertEqual([c["name"] for c in state["components"]], ["plate", "post"])
+
     def test_an_assembly_part_carries_the_label_its_body_gave_it(self):
         state = self.service.state(str(self.root / "labelled_rig.py"))
         self.assertTrue(state["ok"], state.get("error"))
